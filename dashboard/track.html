@@ -121,6 +121,7 @@
   .status::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
   .status.reported, .status.assigned { color: #fbbf24; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.4); }
   .status.in_progress { color: var(--cyan); background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.45); }
+  .status.expired { color: #fca5a5; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.45); }
   .status.resolved { color: #4ade80; background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.45); }
 
   .chips { display: grid; grid-template-columns: 0.9fr 1.2fr 1.1fr; gap: 24px; margin-bottom: 30px; }
@@ -141,6 +142,12 @@
   @keyframes glow { 50% { box-shadow: 0 0 0 12px rgba(34,211,238,0.1), 0 0 40px rgba(34,211,238,0.9); } }
   .s .l { font-size: 19px; font-weight: 600; color: #fff; }
   .s:not(.done) .l { color: #dbe7f2; }
+
+  .delay { display: none; align-items: flex-start; gap: 12px; margin: -4px 0 18px; padding: 14px 16px; border-radius: 14px; font-size: 16px; line-height: 1.45;
+           background: rgba(239,68,68,0.15); border: 1px solid rgba(248,113,113,0.6); color: #fecaca; }
+  .delay.show { display: flex; }
+  .delay b { color: #fff; }
+  .delay a { color: #fff; font-weight: 800; text-decoration: underline; }
 
   /* history card */
   .h-title { display: flex; align-items: center; gap: 22px; font-size: 26px; font-weight: 800; margin-bottom: 22px; }
@@ -233,6 +240,8 @@
           <div><small>TRACKING ID</small><h2 id="rId"></h2></div>
           <span class="status" id="rStatus"></span>
         </div>
+        <div class="delay" id="delay">⚠️ <div><b>Help is taking longer than expected.</b> Your report has been escalated to the Command Center.
+          Please also call <a href="tel:1122">Rescue 1122</a> or <a href="tel:15">Police 15</a>.</div></div>
         <div class="chips">
           <div class="chip"><small>EMERGENCY</small><div><span class="i" id="rIcon">⚠️</span><span id="rType" style="text-transform:capitalize"></span></div></div>
           <div class="chip"><small>LOCATION</small><div><span class="i">📍</span><span id="rLoc"></span></div></div>
@@ -304,13 +313,20 @@ function show(d) {
   document.getElementById("result").style.display = "grid";
   document.getElementById("empty").style.display = "none";
   document.getElementById("rId").textContent = d.tracking_id;
+  const delay = document.getElementById("delay");
+  delay.classList.toggle("show", !!d.delayed || !!d.expired);
+  delay.innerHTML = d.expired
+    ? `⛔ <div><b>No team responded to this report in time.</b> It has been flagged to the Command Center.
+       Please call <a href="tel:1122">Rescue 1122</a> or <a href="tel:15">Police 15</a> directly.</div>`
+    : `⚠️ <div><b>Help is taking longer than expected.</b> Your report has been escalated to the Command Center.
+       Please also call <a href="tel:1122">Rescue 1122</a> or <a href="tel:15">Police 15</a>.</div>`;
   document.getElementById("rIcon").textContent = TYPE_ICON[d.type] || "⚠️";
   document.getElementById("rType").textContent = d.type;
   document.getElementById("rLoc").textContent = d.location;
   document.getElementById("rDept").textContent = d.department.split(",").join(" + ");
   const status = document.getElementById("rStatus");
-  status.className = "status " + d.status;
-  status.textContent = d.status === "in_progress" ? "On The Way" : d.status;
+  status.className = "status " + (d.expired ? "expired" : d.status);
+  status.textContent = d.expired ? "No response" : d.status === "in_progress" ? "On The Way" : d.status;
 
   const reached = STEPS.findIndex(s => s[0] === d.status);
   document.getElementById("stepper").innerHTML =

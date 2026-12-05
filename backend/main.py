@@ -3,6 +3,7 @@
 # - IoT sensors send alerts through MQTT (Mosquitto)
 # - Department staff and the Command Center log in and handle incidents
 import hashlib, hmac, json, secrets, sqlite3, threading, time, urllib.request
+from datetime import datetime
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -33,6 +34,10 @@ ROUTING = {
 }
 DEFAULT_SEVERITY = {"fire": "high", "smoke": "medium", "medical": "high",
                     "accident": "high", "traffic": "low"}
+
+# Deadlines (minutes from the moment of the report): (must be accepted within, must be resolved within)
+SLA = {"fire": (3, 60), "accident": (3, 45), "medical": (2, 30), "smoke": (5, 60), "traffic": (10, 90)}
+SLA_CHECK_EVERY = 30  # seconds
 
 # Anti-spam: each device (IP address) may send at most 3 reports per 5 minutes
 REPORT_LIMIT, REPORT_WINDOW = 3, 300
@@ -191,8 +196,45 @@ def upgrade_database():
     for column in ("via", "reporter_email"):
         if column not in columns:
             con.execute(f"ALTER TABLE incidents ADD COLUMN {column} TEXT")
+    for column in ("accept_overdue", "resolve_overdue"):   # 1 = deadline missed and escalated
+        if column not in columns:
+            con.execute(f"ALTER TABLE incidents ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
     con.commit()
     con.close()
+
+
+# ---------- deadlines: escalate cases that are not handled in time ----------
+def sla_check_once():
+    con = db()
+    now = datetime.now()
+    rows = con.execute("SELECT * FROM incidents WHERE status != 'resolved'").fetchall()
+    for inc in rows:
+        accept_limit, resolve_limit = SLA.get(inc["type"], (5, 60))
+        waited = (now - datetime.strptime(inc["created_at"], "%Y-%m-%d %H:%M:%S")).total_seconds() / 60
+        if inc["status"] in ("reported", "assigned") and not inc["accept_overdue"] and waited >= accept_limit:
+            con.execute("UPDATE incidents SET accept_overdue=1 WHERE id=?", (inc["id"],))
+            con.execute("INSERT INTO incident_updates (incident_id, status, note) VALUES (?, 'escalated', ?)",
+                        (inc["id"], f"Not accepted within {accept_limit} min - escalated to Command Center"))
+            print(f"ESCALATED {inc['tracking_id']}: not accepted within {accept_limit} min")
+        if not inc["resolve_overdue"] and waited >= resolve_limit:
+            con.execute("UPDATE incidents SET resolve_overdue=1 WHERE id=?", (inc["id"],))
+            if inc["status"] in ("reported", "assigned"):   # nobody ever accepted it: the report expires
+                note = f"Expired - no team responded within {resolve_limit} min"
+            else:
+                note = f"Not resolved within {resolve_limit} min - escalated to Command Center"
+            con.execute("INSERT INTO incident_updates (incident_id, status, note) VALUES (?, 'escalated', ?)", (inc["id"], note))
+            print(f"{inc['tracking_id']}: {note}")
+    con.commit()
+    con.close()
+
+
+def sla_loop():
+    while True:
+        try:
+            sla_check_once()
+        except Exception as e:
+            print("Deadline check failed:", e)
+        time.sleep(SLA_CHECK_EVERY)
 
 
 @asynccontextmanager
@@ -200,6 +242,7 @@ async def lifespan(app):
     upgrade_database()
     mqtt_client.connect_async(BROKER, 1883)
     mqtt_client.loop_start()
+    threading.Thread(target=sla_loop, daemon=True).start()
     if GFORM_URL:
         threading.Thread(target=gform_loop, daemon=True).start()
         print("Google Form sync is ON")
@@ -252,7 +295,9 @@ def track(tracking_id: str):
     # Only safe fields: no name or phone number
     return {"tracking_id": inc["tracking_id"], "type": inc["type"], "location": inc["location"],
             "department": inc["department"], "status": inc["status"],
-            "created_at": inc["created_at"], "updates": [dict(u) for u in updates]}
+            "created_at": inc["created_at"], "updates": [dict(u) for u in updates],
+            "delayed": bool(inc["accept_overdue"]) and inc["status"] in ("reported", "assigned"),
+            "expired": bool(inc["resolve_overdue"]) and inc["status"] in ("reported", "assigned")}
 
 
 # ---------- STAFF: login ----------
@@ -347,7 +392,13 @@ def incidents(authorization: str = Header(None)):
     con = db()
     rows = con.execute("SELECT * FROM incidents ORDER BY id DESC").fetchall()
     con.close()
-    return [dict(r) for r in rows if can_handle(user, r)]
+    out = []
+    for r in rows:
+        if can_handle(user, r):
+            d = dict(r)
+            d["accept_limit"], d["resolve_limit"] = SLA.get(r["type"], (5, 60))
+            out.append(d)
+    return out
 
 
 def change_status(incident_id, new_status, allowed_from, note, authorization):

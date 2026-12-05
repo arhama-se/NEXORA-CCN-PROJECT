@@ -1,0 +1,45 @@
+[admin@R1] /ip/firewall/mangle> /export
+# 2026-11-25 17:47:42 by RouterOS 7.24.7
+# system id = 0838Ztx0WKK
+#
+/interface ethernet
+set [ find default-name=ether1 ] disable-running-check=no
+set [ find default-name=ether2 ] disable-running-check=no
+set [ find default-name=ether3 ] disable-running-check=no
+set [ find default-name=ether4 ] disable-running-check=no
+set [ find default-name=ether5 ] disable-running-check=no
+/interface vlan
+add interface=ether1 name=vlan10 vlan-id=10
+add interface=ether1 name=vlan20 vlan-id=20
+add interface=ether1 name=vlan30 vlan-id=30
+add interface=ether1 name=vlan40 vlan-id=40
+add interface=ether1 name=vlan50 vlan-id=50
+add interface=ether1 name=vlan60 vlan-id=60
+add interface=ether1 name=vlan70 vlan-id=70
+/ip address
+add address=10.10.10.1/24 interface=vlan10 network=10.10.10.0
+add address=10.10.20.1/24 interface=vlan20 network=10.10.20.0
+add address=10.10.30.1/24 interface=vlan30 network=10.10.30.0
+add address=10.10.40.1/24 interface=vlan40 network=10.10.40.0
+add address=10.10.50.1/24 interface=vlan50 network=10.10.50.0
+add address=10.10.60.1/24 interface=vlan60 network=10.10.60.0
+add address=10.10.70.1/24 interface=vlan70 network=10.10.70.0
+/ip firewall address-list
+add address=10.10.20.0/24 list=DEPT
+add address=10.10.30.0/24 list=DEPT
+add address=10.10.40.0/24 list=DEPT
+add address=10.10.50.0/24 list=DEPT
+/ip firewall filter
+add action=accept chain=forward comment="return traffic" connection-state=established,related
+add action=drop chain=forward comment="drop invalid" connection-state=invalid
+add action=accept chain=forward comment="IoT: MQTT only" dst-address=10.10.70.10 dst-port=1883 protocol=\
+    tcp src-address=10.10.60.0/24
+add action=accept chain=forward comment="IoT: ping server" dst-address=10.10.70.10 protocol=icmp \
+    src-address=10.10.60.0/24
+add action=drop chain=forward comment="IoT: block the rest" src-address=10.10.60.0/24
+add action=accept chain=forward comment="Dept: dashboard" dst-address=10.10.70.10 dst-port=8000 \
+    protocol=tcp src-address-list=DEPT
+add action=accept chain=forward comment="Dept: ping server" dst-address=10.10.70.10 protocol=icmp \
+    src-address-list=DEPT
+add action=drop chain=forward comment="Dept: no other VLANs" dst-address=10.10.0.0/16 src-address-list=\
+    DEPT

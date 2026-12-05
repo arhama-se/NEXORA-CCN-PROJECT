@@ -13,14 +13,22 @@
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-thumb { background: rgba(34,211,238,0.35); border-radius: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  body { background: radial-gradient(ellipse at 0% 0%, rgba(6,182,212,0.22), transparent 35%),
+  /* background picture (save it in the dashboard folder as commnadCenter.webp) */
+  html { background: linear-gradient(90deg, rgba(3,10,22,0.55), rgba(3,10,22,0.15) 60%, rgba(3,10,22,0) 100%),
+                     url("commnadCenter.webp") right top / cover no-repeat,
+                     url("commandCenter.webp") right top / cover no-repeat,
+                     radial-gradient(ellipse at 0% 0%, rgba(6,182,212,0.22), transparent 35%),
                      radial-gradient(ellipse at 100% 100%, rgba(37,99,235,0.25), transparent 38%), #030a16;
-         background-attachment: fixed; overflow: hidden; }
-  .glass { background: linear-gradient(180deg, rgba(10,40,70,0.5), rgba(5,20,40,0.55)); border: 1px solid rgba(34,211,238,0.22); border-radius: 18px; }
+         background-attachment: fixed; }
+  body { background: transparent !important; overflow: hidden; }
+  /* overall size: 1 = normal, smaller = more fits on screen ("far view") */
+  :root { --ui: 0.85; }
+  body { zoom: var(--ui); }
+  .glass { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); background: linear-gradient(180deg, rgba(10,40,70,0.55), rgba(5,20,40,0.6)); border: 1px solid rgba(34,211,238,0.22); border-radius: 18px; }
 
   /* ===== layout: sidebar + main ===== */
-  .app { display: grid; grid-template-columns: 250px 1fr; height: 100vh; }
-  .side { display: flex; flex-direction: column; padding: 22px 16px; background: rgba(7,26,44,0.82); border-right: 1px solid rgba(34,211,238,0.18); }
+  .app { display: grid; grid-template-columns: 250px 1fr; height: calc(100vh / var(--ui)); }
+  .side { display: flex; flex-direction: column; padding: 22px 16px; background: rgba(5,18,36,0.7); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-right: 1px solid rgba(34,211,238,0.18); }
   .brand { display: flex; align-items: center; gap: 12px; margin: 0 4px 30px; color: #fff; }
   .brand-icon { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; font-size: 20px;
                 background: linear-gradient(135deg, #ff5a5a, #dc2626); box-shadow: 0 0 18px rgba(239,68,68,0.5); animation: siren 2.4s ease-in-out infinite; }
@@ -69,6 +77,8 @@
   .search input, .search input:-webkit-autofill { color: #e6f6ff; -webkit-text-fill-color: #e6f6ff; -webkit-box-shadow: 0 0 0 1000px #0a2036 inset; }
   .search input::-webkit-search-cancel-button { filter: invert(1); }
   .search span { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); }
+  .hello-row { display: flex; align-items: center; gap: 34px; flex-wrap: wrap; }
+  .head-tools .clock { border-radius: 999px; padding: 0 20px 0 14px; background: rgba(7,26,44,0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   .clock { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px 0 12px; border-radius: 14px;
            background: rgba(7,26,44,0.6); border: 1px solid rgba(34,211,238,0.3); }
   .clock .c-ico { font-size: 20px; }
@@ -130,6 +140,152 @@
   .sys-lights div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 13px; white-space: nowrap; }
   .sys-lights span { color: var(--muted); }
 
+  /* weekly report card (overview) */
+  .mr { display: flex; flex-direction: column; gap: 12px; }
+  /* weekly activity line chart */
+  .wa-title { display: inline-flex; align-items: center; gap: 9px; }
+  .wa-pill { padding: 4px 12px; border-radius: 999px; background: rgba(34,211,238,0.08); border: 1px solid rgba(34,211,238,0.3); color: #a5f3fc !important; font-size: 12px !important; }
+  .wa { position: relative; height: 140px; margin: 4px 2px 0; }
+  .wa-svg { position: absolute; left: 0; top: 0; width: 100%; height: 120px; overflow: visible; }
+  .wa-grid line { stroke: rgba(148,163,184,0.08); stroke-dasharray: 3 5; }
+  .wa-line { fill: none; stroke: url(#waLine); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke;
+             filter: drop-shadow(0 0 6px rgba(34,211,238,0.7)); }
+  .wa-line.draw { animation: waDraw 1.4s cubic-bezier(.4,.1,.2,1) both; }
+  @keyframes waDraw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+  .wa-area { fill: url(#waFill); }
+  .wa-area.draw { animation: waFade 1.2s ease 0.4s both; }
+  @keyframes waFade { from { opacity: 0; } to { opacity: 1; } }
+  .wa-dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #67e8f9; border: 2px solid #0a1628;
+            box-shadow: 0 0 0 3px rgba(103,232,249,0.25), 0 0 12px #22d3ee; cursor: default; transition: transform .2s; }
+  .wa-dot.draw { animation: waPop .4s cubic-bezier(.3,1.6,.5,1) both; }
+  .wa-dot:hover { transform: scale(1.35); }
+  .wa-dot.last { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #fff; }
+  @keyframes waPop { from { transform: scale(0); } to { transform: scale(1); } }
+  .wa-tip { position: absolute; transform: translate(-50%, calc(-100% - 14px)); padding: 6px 12px; border-radius: 12px; text-align: center; white-space: nowrap;
+            background: rgba(8,22,40,0.92); border: 1px solid rgba(103,232,249,0.4); box-shadow: 0 8px 20px rgba(0,0,0,0.4), 0 0 14px rgba(34,211,238,0.2); }
+  .wa-tip.draw { animation: waTip .5s ease 1.3s both; }
+  @keyframes waTip { from { opacity: 0; margin-top: 8px; } to { opacity: 1; margin-top: 0; } }
+  .wa-tip b { display: block; font-size: 17px; font-weight: 800; color: #fff; line-height: 1.1; }
+  .wa-tip small { font-size: 10.5px; color: #a5f3fc; }
+  .wa-tip::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg);
+                   background: rgba(8,22,40,0.92); border-right: 1px solid rgba(103,232,249,0.4); border-bottom: 1px solid rgba(103,232,249,0.4); }
+  .wa-days { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; }
+  .wa-days span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--muted); font-weight: 700; }
+  .wa-days span.today { color: #67e8f9; }
+  .mr-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .mr-s { padding: 11px 13px; border-radius: 13px; background: rgba(255,255,255,0.035); border: 1px solid rgba(56,189,248,0.15); }
+  .mr-s small { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .mr-s b { display: block; font-size: 24px; font-weight: 800; line-height: 1.2; }
+  .mr-btn { height: 42px; border-radius: 12px; border: none; cursor: pointer; font-size: 14.5px; font-weight: 800; font-family: inherit; color: #fff;
+            background: linear-gradient(90deg, #22d3ee, #0891b2); box-shadow: 0 6px 18px rgba(34,211,238,0.3); }
+  .mr-btn:hover { filter: brightness(1.1); }
+
+  /* reports page */
+  .rep-select { height: 46px; padding: 0 14px; border-radius: 12px; font-size: 15px; font-family: inherit; font-weight: 600; color: #e6f6ff; cursor: pointer;
+                background: #0a2036; border: 1px solid rgba(34,211,238,0.4); }
+  .cal-btn { height: 46px; padding: 0 16px; border-radius: 12px; font-size: 15px; font-family: inherit; font-weight: 700; color: #e6f6ff; cursor: pointer;
+             background: #0a2036; border: 1px solid rgba(34,211,238,0.4); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .cal-btn:hover { border-color: #22d3ee; box-shadow: 0 0 14px rgba(34,211,238,0.25); }
+  .cal-btn i { font-style: normal; color: #22d3ee; }
+  .cal-modal { width: min(400px, 100%); }
+  .cal-modal input[type=date] { color-scheme: dark; }
+  .cal-top { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 10px; }
+  .cal-top b { font-size: 16px; }
+  .cal-nav { width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(34,211,238,0.3); background: rgba(255,255,255,0.04);
+             color: #fff; font-size: 18px; cursor: pointer; font-family: inherit; }
+  .cal-nav:hover { border-color: #22d3ee; background: rgba(34,211,238,0.12); }
+  .cal-days, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px 0; }
+  .cal-days span { text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); padding-bottom: 4px; }
+  .cal-d { position: relative; text-align: center; padding: 8px 0 9px; font-size: 14px; font-weight: 600; color: #e6f6ff; cursor: pointer;
+           font-variant-numeric: tabular-nums; transition: background 0.15s; }
+  .cal-d:hover { background: rgba(34,211,238,0.12); border-radius: 8px; }
+  .cal-d.out { color: #4f6b80; }
+  .cal-d.today { color: #22d3ee; font-weight: 800; }
+  .cal-d.future { opacity: 0.3; cursor: not-allowed; }
+  .cal-d.future:hover { background: none; }
+  .cal-d.in { background: rgba(34,211,238,0.2); color: #fff; }
+  .cal-d.first { background: #22d3ee; color: #03202a; font-weight: 800; border-radius: 8px 0 0 8px; }
+  .cal-d.last { background: rgba(34,211,238,0.45); border-radius: 0 8px 8px 0; }
+  .cal-d.has::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #f59e0b; }
+  .wk-range { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; text-align: center; color: #cfe3ef;
+              background: rgba(34,211,238,0.08); border: 1px solid rgba(34,211,238,0.3); }
+  .wk-range b { color: #fff; }
+  .cal-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .cal-foot a { color: #22d3ee; font-weight: 700; cursor: pointer; font-size: 13px; }
+  .cal-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; vertical-align: middle; margin-right: 4px; }
+  .rep-empty { max-width: 520px; margin: 60px auto; padding: 40px 34px; text-align: center; border-radius: 22px;
+               background: linear-gradient(180deg, rgba(10,40,70,0.55), rgba(5,20,40,0.6)); border: 1px dashed rgba(34,211,238,0.45);
+               display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .rep-empty .re-ico { font-size: 46px; }
+  .rep-empty b { font-size: 20px; }
+  .rep-empty span { color: var(--muted); font-size: 14.5px; margin-bottom: 8px; }
+  .rep-empty .mr-btn { padding: 0 26px; }
+  .rep-pdf { height: 46px; padding: 0 20px; border-radius: 12px; border: none; cursor: pointer; font-size: 15px; font-weight: 800; font-family: inherit; color: #fff;
+             background: linear-gradient(90deg, #22d3ee, #0891b2); box-shadow: 0 6px 18px rgba(34,211,238,0.3); }
+  .paper { max-width: 900px; margin: 0 auto 30px; padding: 40px 46px; background: #fff; color: #0f172a; border-radius: 6px;
+           box-shadow: 0 20px 60px rgba(0,0,0,0.5); font-size: 13px; line-height: 1.45; }
+  .paper .r-head { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 16px; border-bottom: 3px solid #0891b2; }
+  .paper .r-logo { display: flex; align-items: center; gap: 12px; }
+  .paper .r-logo i { width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center; font-style: normal; font-size: 22px; background: linear-gradient(135deg, #ff5a5a, #dc2626); }
+  .paper .r-logo b { display: block; font-size: 20px; letter-spacing: 1px; color: #0f172a; }
+  .paper .r-logo small { display: block; font-size: 10.5px; color: #475569; }
+  .paper .r-title { text-align: right; }
+  .paper .r-title b { display: block; font-size: 18px; color: #0e7490; }
+  .paper .r-title span { display: block; font-size: 12px; color: #475569; }
+  .paper h4 { font-size: 13.5px; color: #0e7490; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; }
+  .paper .r-cards { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .paper .r-card.fail { border-top-color: #dc2626; } .paper .r-card.fail b { color: #b91c1c; }
+  .paper .st.exp { color: #b91c1c !important; }
+  .paper table.meta { margin-top: 16px; }
+  .paper table.meta td { border: 1px solid #e2e8f0; padding: 6px 10px; background: #fff !important; }
+  .paper table.meta td:nth-child(odd) { width: 18%; font-weight: 700; color: #334155; background: #f1f5f9 !important; }
+  .paper .para { margin-top: 12px; text-align: justify; color: #1e293b; }
+  .paper .muted-c { text-align: center; color: #64748b; }
+  .paper .st { font-weight: 700; } .paper .st.ok { color: #15803d; } .paper .st.prog { color: #0e7490; } .paper .st.wait { color: #b45309; }
+  .paper .r-card { padding: 12px 6px; border-radius: 6px; border: 1px solid #cbd5e1; border-top: 3px solid #0891b2; background: #f8fafc; text-align: center; }
+  .paper .r-card b { display: block; font-size: 24px; color: #0f172a; }
+  .paper .r-card small { font-size: 11px; color: #475569; }
+  .paper table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .paper th { background: #e0f2fe; color: #0f172a; text-align: left; padding: 7px 8px; font-size: 11.5px; border: 1px solid #cbd5e1; }
+  .paper td { padding: 6px 8px; border: 1px solid #e2e8f0; color: #1e293b; }
+  .paper tr:nth-child(even) td { background: #f8fafc; }
+  .paper .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .paper .note { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: #f0f9ff; border: 1px solid #bae6fd; color: #0f172a; }
+  .paper .sign { display: flex; justify-content: space-between; margin-top: 40px; }
+  .paper .sign { margin-top: 56px; }
+  .paper .sign div { width: 38%; border-top: 1px solid #334155; padding-top: 6px; font-size: 12px; color: #475569; text-align: center; }
+  .paper .sign b { color: #0f172a; }
+  .paper .r-foot { margin-top: 26px; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 10.5px; color: #64748b; display: flex; justify-content: space-between; }
+  .paper .empty-r { text-align: center; color: #64748b; padding: 30px; }
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+    body * { visibility: hidden; }
+    #reportSheet, #reportSheet * { visibility: visible; }
+    .app, .main { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; }
+    #reportSheet { position: absolute; left: 0; top: 0; width: 100%; max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }
+    .paper h4 { break-after: avoid; } .paper tr, .paper .r-cards, .paper .note, .paper .sign { break-inside: avoid; }
+    .paper table.small { break-inside: avoid; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+
+  /* deadlines */
+  .sla { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap;
+         font-variant-numeric: tabular-nums; color: #67e8f9; background: rgba(34,211,238,0.1); border: 1px solid rgba(34,211,238,0.35); }
+  .sla.soon { color: #fcd34d; background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.5); }
+  .sla.over { color: #fff; background: #dc2626; border-color: #f87171; animation: overPulse 1.2s ease-in-out infinite; }
+  .sla.expired { color: #e2e8f0; background: rgba(100,116,139,0.35); border-color: rgba(148,163,184,0.6); }
+  .st-expired { background: rgba(100,116,139,0.25); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.5); }
+  tbody tr.expired td { opacity: 0.75; }
+  .paper .st.exp { color: #64748b; }
+  @keyframes overPulse { 50% { box-shadow: 0 0 12px rgba(239,68,68,0.8); } }
+  .need .sla { margin-top: 5px; }
+  .need.overdue { border-left-color: #ef4444 !important; background: rgba(239,68,68,0.1); }
+  tbody tr.overdue { background: rgba(239,68,68,0.09); }
+  .ico.escalated { background: rgba(239,68,68,0.25); }
+  .h-item.esc::before { border-color: #ef4444; background: #ef4444; }
+  .h-item.esc b { color: #fca5a5; }
+
   /* filter chips */
   .chips { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
   .chip { padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(34,211,238,0.25); background: rgba(7,26,44,0.5); color: #cfe3ef;
@@ -181,7 +337,14 @@
   .prog { display: flex; align-items: center; gap: 18px; }
   .gauge { position: relative; width: 150px; flex-shrink: 0; }
   .gauge svg { width: 100%; display: block; }
-  .gauge .g-fg { transition: stroke-dasharray 0.8s ease; }
+  .gauge .g-fg { transition: stroke-dasharray 1.3s cubic-bezier(.2,.8,.2,1); }
+  .gauge .g-knob { transform-origin: 50px 52px; transform: rotate(0deg); transition: transform 1.3s cubic-bezier(.2,.8,.2,1); }
+  .gauge .g-halo { fill: rgba(74,222,128,0.35); animation: gHalo 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes gHalo { 50% { transform: scale(1.5); opacity: 0.3; } }
+  .pr i em { position: relative; overflow: hidden; transition-property: width; transition-duration: 1.1s; transition-timing-function: cubic-bezier(.2,.8,.2,1); }
+  .pr i em::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+                    transform: translateX(-100%); animation: prShine 3.5s ease-in-out 1.6s infinite; }
+  @keyframes prShine { 0% { transform: translateX(-100%); } 40%, 100% { transform: translateX(100%); } }
   .gauge .g-txt { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; }
   .gauge .g-txt b { display: block; font-size: 26px; font-weight: 800; line-height: 1; }
   .gauge .g-txt span { font-size: 11.5px; color: var(--muted); }
@@ -193,13 +356,6 @@
   .pr i em { display: block; height: 100%; border-radius: 7px; transition: width 0.6s ease; }
   .mid-stack { grid-template-rows: auto 1fr; }
   #logBox { display: flex; flex-direction: column; overflow: hidden; }
-  .rt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .rt-c { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,0.035); border: 1px solid rgba(56,189,248,0.15); }
-  .rt-c small { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
-  .rt-c b { display: block; font-size: 24px; font-weight: 800; line-height: 1.2; margin-top: 4px; }
-  .rt-c b i { font-style: normal; font-size: 13px; color: var(--muted); font-weight: 600; margin-left: 3px; }
-  .rt-c span { font-size: 12px; }
-  .rt-c.c1 b { color: #67e8f9; } .rt-c.c2 b { color: #4ade80; } .rt-c.c3 b { color: #fcd34d; font-size: 17px; }
   #needList, #miniLog { position: relative; flex: 1; min-height: 0; overflow: hidden; }   /* no scrolling: only what fits is shown */
   .stack { grid-template-rows: auto 1fr; min-height: 0; }
   .stack > .box { min-height: 0; overflow: hidden; }
@@ -336,6 +492,67 @@
     .main { overflow: visible; padding: 18px; } .page-head { flex-direction: column; } .search { width: 100%; }
     .hide-sm { display: none; } td, th { padding: 10px; }
   }
+#progBox{--a:#2dd4bf}#rtBox{--a:#22d3ee}#needBox{--a:#f59e0b}#logBox{--a:#60a5fa}#deptBox{--a:#a78bfa}#sysBox{--a:#fb923c}
+/* D. Clean solid: calm, no blur, crisp cards, dimmer background */
+html{background:linear-gradient(rgba(3,9,20,0.78),rgba(3,9,20,0.78)),url("commnadCenter.webp") right top/cover no-repeat fixed,#030916!important}
+.glass.box,.head-tools .clock,.late{background:#0a1628!important;backdrop-filter:none!important;border:1px solid rgba(148,163,184,0.12)!important;border-radius:14px!important;box-shadow:0 1px 0 rgba(255,255,255,0.04) inset,0 10px 24px rgba(0,0,0,0.3)}
+.box h3{padding-left:12px;position:relative}
+.box h3::before{content:"";position:absolute;left:0;top:3px;bottom:3px;width:3px;border-radius:3px;background:var(--a)}
+.kpi{border-radius:14px!important}
+.kpi .wave{display:none}
+.side{background:#071222!important;backdrop-filter:none!important;border-right:1px solid rgba(148,163,184,0.1)!important}
+.nav-btn.active{background:#12233d!important;border-color:transparent!important;box-shadow:none!important;color:#67e8f9!important}
+.need{background:#0e1d33!important}
+
+
+/* ===== a few soft animations ===== */
+/* panels fade up one after another when a page opens */
+.page.show .kpis, .page.show .glass.box, .page.show .late.show { animation: fadeUp 0.5s ease-out both; }
+#progBox{animation-delay:.08s!important} #rtBox{animation-delay:.14s!important} #deptBox{animation-delay:.2s!important}
+#needBox{animation-delay:.26s!important} #logBox{animation-delay:.32s!important} #sysBox{animation-delay:.38s!important}
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* cards lift a little when you point at them */
+.glass.box, .kpi { transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.glass.box:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--a, #22d3ee) 40%, transparent) !important; }
+.kpi:hover { transform: translateY(-2px); }
+
+/* heading colour line grows in */
+.box h3::before { animation: lineIn .6s ease-out both .3s; transform-origin: top; }
+@keyframes lineIn { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* bars fill smoothly when numbers change */
+.src-row i em { transition: width .8s ease; }
+
+/* small green "live" dot */
+#helloSub::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: #22c55e;
+  vertical-align: middle; animation: live 2s infinite; }
+@keyframes live { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.6); } 70%,100% { box-shadow: 0 0 0 7px rgba(34,197,94,0); } }
+
+/* list rows: gentle hover */
+.need, .event { transition: background .2s ease, transform .2s ease; }
+.need:hover { transform: translateX(3px); }
+.event:hover { background: rgba(255,255,255,0.025); }
+
+/* sidebar: smooth hover */
+.nav-btn { transition: background .2s ease, color .2s ease, transform .2s ease; }
+.nav-btn:hover { transform: translateX(2px); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  .head-tools { display: flex; align-items: center; gap: 12px; }
+  /* sidebar: let your page background picture (commnadCenter.webp) show through at the bottom,
+     lined up exactly with the rest of the page and a little brighter */
+  .side { position: relative; overflow: hidden; background: transparent !important; }
+  .side > * { position: relative; z-index: 1; }
+  .side::before { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background: linear-gradient(180deg, #071222 0%, #071222 30%, rgba(7,18,34,0.55) 55%, rgba(7,18,34,0.15) 85%, rgba(7,18,34,0.6) 100%); }
+  .side::after { content: ""; position: absolute; left: -20%; right: -20%; bottom: 60px; height: 140px; z-index: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(34,211,238,0.14), transparent 70%); animation: cityGlow 5s ease-in-out infinite; }
+  @keyframes cityGlow { 50% { opacity: 0.5; } }
+  /* the page's dark layer is lighter behind the sidebar so the city is brighter there */
+  html { background: linear-gradient(90deg, rgba(3,9,20,0.25) 0, rgba(3,9,20,0.25) calc(250px * var(--ui)), rgba(3,9,20,0.78) calc(250px * var(--ui))),
+         url("commnadCenter.webp") right top / cover no-repeat fixed, #030916 !important; }
+  @media (max-width: 900px) { .side::before, .side::after { display: none; } .side { background: #071222 !important; } }
 </style>
 </head>
 <body>
@@ -347,6 +564,7 @@
     <button class="nav-btn active" data-page="overview">🏠 Overview</button>
     <button class="nav-btn" data-page="incidents">🚨 Incidents <span class="count" id="navNew">0</span></button>
     <button class="nav-btn" data-page="activity">🕘 Activity log</button>
+    <button class="nav-btn" data-page="reports">📄 Reports</button>
     <button class="nav-btn" data-page="settings">⚙️ Settings</button>
 
     <div class="profile" id="profile">
@@ -368,7 +586,9 @@
     <!-- OVERVIEW -->
     <section class="page show" id="page-overview">
       <div class="page-head">
-        <div><h1 id="hello">Overview</h1><p id="helloSub"></p></div>
+        <div class="hello-row">
+          <div><h1 id="hello">Overview</h1><p id="helloSub"></p></div>
+        </div>
         <div class="head-tools"><span class="offline" id="offline">⚠ Server not reachable</span>
           <div class="clock"><span class="c-ico">🕐</span><div><b id="clkTime">--:--:--</b><small id="clkDate"></small></div></div>
           <button class="icon-btn" id="sound" title="Alert sound is off">🔕</button></div>
@@ -391,8 +611,24 @@
         </div>
         <div class="stack mid-stack">
         <div class="glass box" id="rtBox">
-          <h3>⏱️ Response time <small id="rtSub"></small></h3>
-          <div class="rt" id="rt"></div>
+          <h3><span class="wa-title"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Weekly activity</span><small class="wa-pill" id="mrMonth"></small></h3>
+          <div class="mr">
+            <div class="wa" id="wa">
+              <svg class="wa-svg" id="waSvg" viewBox="0 0 400 130" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="waFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity="0.35"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient>
+                  <linearGradient id="waLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0ea5e9"/><stop offset="1" stop-color="#67e8f9"/></linearGradient>
+                </defs>
+                <g class="wa-grid"><line x1="0" x2="400" y1="30" y2="30"/><line x1="0" x2="400" y1="65" y2="65"/><line x1="0" x2="400" y1="100" y2="100"/></g>
+                <path id="waArea" class="wa-area"/>
+                <path id="waPath" class="wa-line"/>
+              </svg>
+              <div id="waDots"></div>
+              <div class="wa-tip" id="waTip"><b id="wkRate">0%</b><small>Resolved</small></div>
+              <div class="wa-days" id="waDays"></div>
+            </div>
+            <button class="mr-btn" id="mrView">📄 View report</button>
+          </div>
         </div>
         <div class="glass box" id="logBox">
           <h3>🕘 Latest activity <small><a style="color:var(--cyan);cursor:pointer" data-go="activity">See all ›</a></small></h3>
@@ -427,7 +663,7 @@
       <div class="chips" id="chips"></div>
       <div class="glass table-wrap">
         <table>
-          <thead><tr><th>ID</th><th>Type</th><th>Location</th><th>Severity</th><th>Status</th><th class="hide-sm">Source</th><th class="hide-sm">Time</th><th></th></tr></thead>
+          <thead><tr><th>ID</th><th>Type</th><th>Location</th><th>Severity</th><th>Status</th><th>Deadline</th><th class="hide-sm">Source</th><th class="hide-sm">Time</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
         <div class="empty" id="noRows" style="display:none">🎉 Nothing here right now</div>
@@ -438,6 +674,24 @@
     <section class="page" id="page-activity">
       <div class="page-head"><div><h1>Activity log</h1><p id="logSub"></p></div></div>
       <div class="glass box" id="fullLog"></div>
+    </section>
+
+    <!-- REPORTS -->
+    <section class="page" id="page-reports">
+      <div class="page-head">
+        <div><h1>Reports</h1><p>Weekly incident report (Monday – Sunday) · download as PDF</p></div>
+        <div class="head-tools">
+          <button class="cal-btn" id="calBtn" type="button">📅 Select week <i>▾</i></button>
+          <button class="rep-pdf" id="repPdf" style="display:none">📥 Download PDF</button>
+        </div>
+      </div>
+      <div class="rep-empty" id="repEmpty">
+        <div class="re-ico">📅</div>
+        <b>Select a week to view the report</b>
+        <span>Choose the start date. The week is worked out automatically, then you can download it as a PDF.</span>
+        <button class="mr-btn" onclick="openWeekPicker()">📅 Select week</button>
+      </div>
+      <div class="paper" id="reportSheet" style="display:none"></div>
     </section>
 
     <!-- SETTINGS -->
@@ -492,6 +746,25 @@
     <div class="m-actions"><button class="btn-cancel" data-close>Cancel</button><button class="btn-save" id="saveName">Save name</button></div>
   </div>
 </div>
+<!-- pop-up: choose the report week -->
+<div class="modal-bg" id="weekModal">
+  <div class="modal cal-modal">
+    <h3>📅 Select report week</h3>
+    <p class="sub">Choose the start date. The week ends automatically 6 days later.</p>
+    <label>Start date</label>
+    <input type="date" id="wkStart">
+    <div class="cal-top">
+      <button type="button" class="cal-nav" id="calPrev">‹</button>
+      <b id="calTitle"></b>
+      <button type="button" class="cal-nav" id="calNext">›</button>
+    </div>
+    <div class="cal-days"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="wk-range" id="wkRange"></div>
+    <div class="cal-foot"><span><i class="cal-dot"></i> day with reports</span><a id="calToday">This week</a></div>
+    <div class="m-actions"><button class="btn-cancel" data-close>Cancel</button><button class="btn-save" id="wkApply">Show report</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -500,7 +773,7 @@ if (!token) location.href = "login.html";
 
 const EMOJI = { fire: "🔥", smoke: "💨", medical: "🩺", accident: "🚗", traffic: "🚦" };
 const DEPT_ICON = { Fire: "🔥", Hospital: "🚑", Police: "🚓", Traffic: "🚦" };
-const STATUS_ICON = { reported: "📥", assigned: "📨", in_progress: "🚑", resolved: "✔" };
+const STATUS_ICON = { reported: "📥", assigned: "📨", in_progress: "🚑", resolved: "✔", escalated: "⏰" };
 let me = null, incidents = [], events = [];
 let knownIds = null, freshIds = new Set();
 let filter = "open", soundOn = false, openId = null;
@@ -508,8 +781,11 @@ let filter = "open", soundOn = false, openId = null;
 // ---------- helpers ----------
 function esc(t) { const d = document.createElement("div"); d.textContent = t ?? ""; return d.innerHTML; }
 const isNew = i => i.status === "reported" || i.status === "assigned";
-const stKey = i => isNew(i) ? "new" : i.status;
-const stText = i => isNew(i) ? "New" : i.status === "in_progress" ? "In progress" : "Resolved";
+// expired = nobody accepted it before the full deadline ran out (still kept, never deleted)
+const isExpired = i => isNew(i) && (!!i.resolve_overdue || (!!i.resolve_limit && minutesBetween(i.created_at, nowPK()) >= i.resolve_limit));
+const isWaiting = i => isNew(i) && !isExpired(i);          // new and still within its time
+const stKey = i => isExpired(i) ? "expired" : isNew(i) ? "new" : i.status;
+const stText = i => isExpired(i) ? "Expired" : isNew(i) ? "New" : i.status === "in_progress" ? "In progress" : "Resolved";
 // "2026-11-25 18:28:43" -> "25 Nov 2026, 6:28 PM"   (12-hour clock, Pakistan time)
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function clock(t) {
@@ -551,10 +827,13 @@ function toast(text, err = false) {
 }
 
 // ---------- pages (sidebar) ----------
+let currentPage = "overview", prevPage = "overview";
 function go(page) {
+  if (page !== currentPage) { prevPage = currentPage; currentPage = page; }
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.page === page));
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("show", p.id === "page-" + page));
   document.querySelector(".main").scrollTop = 0;
+  if (page === "reports") { if (repWeek) drawReport(); else openWeekPicker(); }
   fitOverview();
 }
 document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => go(b.dataset.page)));
@@ -567,10 +846,11 @@ const ICONS = {
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   alert: '<svg viewBox="0 0 24 24" fill="#f87171"><path d="M12 2.8 1.8 20.5h20.4L12 2.8z" opacity=".95"/><path d="M12 9v5" stroke="#3b0a0a" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.3" fill="#3b0a0a"/></svg>' };
 const WAVE = c => `<svg class="wave" viewBox="0 0 200 100" preserveAspectRatio="none"><path d="M0,80 C50,40 90,100 140,55 C170,30 185,40 200,25 L200,100 L0,100Z" fill="${c}"/><path d="M40,95 C90,60 130,100 170,70 C185,60 195,62 200,55 L200,100 L40,100Z" fill="${c}" opacity=".6"/></svg>`;
+let lastKpiHtml = "";
 function kpiHtml() {
-  const open = incidents.filter(i => i.status !== "resolved");
+  const open = incidents.filter(i => i.status !== "resolved" && !isExpired(i));
   const box = (cls, icon, label, n, c) => `<div class="kpi ${cls}"><div class="k-ico">${ICONS[icon]}</div><div class="k-txt"><small>${label}</small><b>${n}</b></div>${WAVE(c)}</div>`;
-  return box("k1", "clock", "New (waiting)", incidents.filter(isNew).length, "#3b82f6")
+  return box("k1", "clock", "New (waiting)", incidents.filter(isWaiting).length, "#3b82f6")
        + box("k2", "pulse", "In progress", incidents.filter(i => i.status === "in_progress").length, "#14b8a6")
        + box("k3", "check", "Resolved", incidents.filter(i => i.status === "resolved").length, "#8b5cf6")
        + box("k4", "alert", "High severity (open)", open.filter(i => i.severity === "high").length, "#ef4444");
@@ -586,19 +866,23 @@ function eventHtml(e) {
 
 function draw() {
   const k = kpiHtml();
-  document.getElementById("kpis1").innerHTML = k;
-  document.getElementById("kpis2").innerHTML = k;
-  const newCount = incidents.filter(isNew).length;
+  if (k !== lastKpiHtml) {
+    document.getElementById("kpis1").innerHTML = k;
+    document.getElementById("kpis2").innerHTML = k;
+    lastKpiHtml = k;
+  }
+  const newCount = incidents.filter(isWaiting).length;
   const nav = document.getElementById("navNew");
   nav.textContent = newCount; nav.style.display = newCount ? "inline-block" : "none";
 
   // overview: needs action (new first, then in progress)
-  const need = incidents.filter(isNew).concat(incidents.filter(i => i.status === "in_progress"));
+  const need = incidents.filter(isWaiting).concat(incidents.filter(i => i.status === "in_progress"))
+    .sort((a, b) => (deadline(a)?.left ?? 1e9) - (deadline(b)?.left ?? 1e9));   // most urgent first
   document.getElementById("needCount").textContent = need.length ? need.length + " open" : "";
   document.getElementById("needList").innerHTML = need.length ? need.slice(0, 12).map(i => `
-    <div class="need" style="border-left-color:${isNew(i) ? "#f59e0b" : "#22d3ee"}" onclick="openIncident(${i.id})">
+    <div class="need ${isOverdue(i) ? "overdue" : ""}" style="border-left-color:${isNew(i) ? "#f59e0b" : "#22d3ee"}" onclick="openIncident(${i.id})">
       <span class="e">${EMOJI[i.type] || "⚠️"}</span>
-      <div><b>${esc(i.type)} · ${esc(i.location)}</b><span>${esc(i.tracking_id)} · ${hhmm(i.created_at)} · ${esc(depts(i))}</span></div>
+      <div><b>${esc(i.type)} · ${esc(i.location)}</b><span>${esc(i.tracking_id)} · ${hhmm(i.created_at)} · ${esc(depts(i))}</span><br>${slaHtml(i)}</div>
       <span class="pill st-${stKey(i)}">${stText(i)}</span>
     </div>`).join("") : `<div class="empty" style="padding:24px">🎉 All clear, nothing waiting</div>`;
 
@@ -607,19 +891,20 @@ function draw() {
     : `<div class="empty" style="padding:24px">No activity yet</div>`;
 
   drawProgress();
-  drawResponse();
+  drawMonthCard();
+  if (repWeek && document.getElementById("page-reports").classList.contains("show")) drawReport();
   drawLate();
   drawSources();
 
   // overview: per department donut chart
-  const open = incidents.filter(i => i.status !== "resolved");
+  const open = incidents.filter(i => i.status !== "resolved" && !isExpired(i));
   drawDonut(open);
 
   // incidents: filter chips with counts
   const counts = {
-    open: open.length, new: newCount, in_progress: incidents.filter(i => i.status === "in_progress").length,
+    open: open.filter(i => !isExpired(i)).length, new: newCount, expired: incidents.filter(isExpired).length, in_progress: incidents.filter(i => i.status === "in_progress").length,
     resolved: incidents.filter(i => i.status === "resolved").length, all: incidents.length };
-  const names = { open: "Open", new: "New", in_progress: "In progress", resolved: "Resolved", all: "All" };
+  const names = { open: "Open", new: "New", in_progress: "In progress", resolved: "Resolved", expired: "Expired", all: "All" };
   document.getElementById("chips").innerHTML = Object.keys(names).map(f =>
     `<button class="chip ${f === filter ? "active" : ""}" onclick="setFilter('${f}')">${names[f]}<i>${counts[f]}</i></button>`).join("");
 
@@ -627,7 +912,9 @@ function draw() {
   const q = document.getElementById("search").value.trim().toLowerCase();
   const shown = incidents.filter(i => {
     if (filter === "open" && i.status === "resolved") return false;
-    if (filter === "new" && !isNew(i)) return false;
+    if (filter === "new" && !isWaiting(i)) return false;
+    if (filter === "expired" && !isExpired(i)) return false;
+    if (filter === "open" && isExpired(i)) return false;
     if (filter === "in_progress" && i.status !== "in_progress") return false;
     if (filter === "resolved" && i.status !== "resolved") return false;
     if (q && !`${i.tracking_id} ${i.type} ${i.location} ${i.description} ${i.reporter_name || ""}`.toLowerCase().includes(q)) return false;
@@ -635,12 +922,13 @@ function draw() {
   });
   document.getElementById("noRows").style.display = shown.length ? "none" : "block";
   document.getElementById("rows").innerHTML = shown.map(i => `
-    <tr class="${freshIds.has(i.id) ? "fresh" : ""}" onclick="openIncident(${i.id})">
+    <tr class="${freshIds.has(i.id) ? "fresh" : ""} ${isOverdue(i) ? "overdue" : ""} ${isExpired(i) ? "expired" : ""}" onclick="openIncident(${i.id})">
       <td class="tid">${esc(i.tracking_id)}</td>
       <td class="type">${EMOJI[i.type] || "⚠️"} ${esc(i.type)}</td>
       <td>${esc(i.location)}</td>
       <td><span class="pill sv-${i.severity}">${i.severity}</span></td>
       <td><span class="pill st-${stKey(i)}">${stText(i)}</span></td>
+      <td>${slaHtml(i) || (i.resolve_overdue ? '<span class="cell-muted">Resolved late</span>' : '<span class="cell-muted">On time</span>')}</td>
       <td class="cell-muted hide-sm">${source(i)}</td>
       <td class="cell-muted hide-sm" title="${esc(when(i.created_at))}">${hhmm(i.created_at)}</td>
       <td><button class="open-btn">Open ›</button></td>
@@ -709,84 +997,84 @@ window.addEventListener("resize", fitAll);
 // Resolution progress: gauge (% resolved) + bars for New / In progress / Resolved
 function drawProgress() {
   const total = incidents.length;
-  const nNew = incidents.filter(isNew).length;
+  const nNew = incidents.filter(isWaiting).length;
   const nProg = incidents.filter(i => i.status === "in_progress").length;
   const nDone = incidents.filter(i => i.status === "resolved").length;
   const pct = total ? Math.round(nDone / total * 100) : 0;
   document.getElementById("progSub").textContent = total ? `${nDone} of ${total} resolved` : "";
-  document.getElementById("gauge").innerHTML = `
-    <svg viewBox="0 0 100 58">
+
+  // build the gauge and bars once; after that only their sizes change, so they move smoothly
+  const g = document.getElementById("gauge"), rows = document.getElementById("progRows");
+  if (!g.dataset.built) {
+    g.dataset.built = 1;
+    g.innerHTML = `
+    <svg viewBox="0 0 100 58" style="overflow:visible">
       <defs><linearGradient id="gGrad" x1="0" x2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs>
       <path d="M10,52 A40,40 0 0 1 90,52" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="9" stroke-linecap="round" pathLength="100"/>
-      <path class="g-fg" d="M10,52 A40,40 0 0 1 90,52" fill="none" stroke="url(#gGrad)" stroke-width="9" stroke-linecap="round" pathLength="100"
-            stroke-dasharray="${pct} 100" style="filter: drop-shadow(0 0 4px rgba(34,211,238,0.6))"/>
+      <path id="gArc" class="g-fg" d="M10,52 A40,40 0 0 1 90,52" fill="none" stroke="url(#gGrad)" stroke-width="9" stroke-linecap="round" pathLength="100"
+            stroke-dasharray="0 100" style="filter: drop-shadow(0 0 4px rgba(34,211,238,0.6))"/>
+      <g id="gKnob" class="g-knob"><circle cx="10" cy="52" r="6.5" class="g-halo"/><circle cx="10" cy="52" r="3.6" fill="#fff"/></g>
     </svg>
-    <div class="g-txt"><b>${pct}%</b><span>resolved</span></div>`;
-  const row = (label, n, color) => `<div class="pr"><div><span>${label}</span><b>${n}</b></div>
-      <i><em style="width:${total ? n / total * 100 : 0}%;background:${color}"></em></i></div>`;
-  document.getElementById("progRows").innerHTML =
-      row("🟡 New (waiting)", nNew, "linear-gradient(90deg,#f59e0b,#fbbf24)")
-    + row("🔵 In progress", nProg, "linear-gradient(90deg,#0891b2,#22d3ee)")
-    + row("🟢 Resolved", nDone, "linear-gradient(90deg,#16a34a,#4ade80)");
+    <div class="g-txt"><b id="gPct">0%</b><span>resolved</span></div>`;
+    rows.innerHTML = [["🟡 New (waiting)", "linear-gradient(90deg,#f59e0b,#fbbf24)"], ["🔵 In progress", "linear-gradient(90deg,#0891b2,#22d3ee)"],
+                      ["🟢 Resolved", "linear-gradient(90deg,#16a34a,#4ade80)"]].map(([label, color], n) =>
+      `<div class="pr"><div><span>${label}</span><b id="prN${n}">0</b></div><i><em id="prBar${n}" style="width:0;background:${color};transition-delay:${0.2 + n * 0.15}s"></em></i></div>`).join("");
+  }
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.getElementById("gArc").setAttribute("stroke-dasharray", `${pct} 100`);
+    document.getElementById("gKnob").style.transform = `rotate(${pct * 1.8}deg)`;
+    [nNew, nProg, nDone].forEach((n, k) => document.getElementById("prBar" + k).style.width = (total ? n / total * 100 : 0) + "%");
+  }));
+  countTo("gPct", pct, "%");
+  [nNew, nProg, nDone].forEach((n, k) => countTo("prN" + k, n, ""));
 }
 
 // Average response time, worked out from the real times in the history
 function minutesBetween(a, b) { return (new Date(b.replace(" ", "T")) - new Date(a.replace(" ", "T"))) / 60000; }
 function fmtMin(m) { if (m < 1) return [Math.max(1, Math.round(m * 60)), "sec"]; if (m < 60) return [Math.round(m), "min"]; return [(m / 60).toFixed(1), "hr"]; }
-function drawResponse() {
-  const accept = [], resolve = [], perDept = {};
-  for (const i of incidents) {
-    const acc = events.find(e => e.incident_id === i.id && e.status === "in_progress");
-    const res = events.find(e => e.incident_id === i.id && e.status === "resolved");
-    if (acc) {
-      const m = minutesBetween(i.created_at, acc.created_at); accept.push(m);
-      const d = (acc.note.match(/Accepted by (.+?),/) || [])[1] || "Unknown";
-      (perDept[d] = perDept[d] || []).push(m);
-    }
-    if (res) resolve.push(minutesBetween(i.created_at, res.created_at));
-  }
-  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
-  const cell = (cls, label, arr, note) => {
-    if (!arr.length) return `<div class="rt-c ${cls}"><small>${label}</small><b>–</b><span class="mut">No data yet</span></div>`;
-    const [n, u] = fmtMin(avg(arr));
-    return `<div class="rt-c ${cls}"><small>${label}</small><b>${n}<i>${u}</i></b><span style="color:var(--muted)">${note(arr.length)}</span></div>`;
-  };
-  let fastest = `<div class="rt-c c3"><small>Fastest team</small><b>–</b><span style="color:var(--muted)">No data yet</span></div>`;
-  const ranked = Object.entries(perDept).map(([d, a]) => [d, avg(a)]).sort((x, y) => x[1] - y[1]);
-  if (ranked.length) {
-    const [d, m] = ranked[0]; const [n, u] = fmtMin(m);
-    const icon = { "Fire Department": "🔥", "City Hospital": "🚑", "Police Department": "🚓", "Traffic Control": "🚦" }[d] || "🏆";
-    fastest = `<div class="rt-c c3"><small>Fastest team</small><b>${icon} ${esc(d.replace(" Department", "").replace("City ", ""))}</b><span style="color:var(--muted)">accepts in ${n} ${u}</span></div>`;
-  }
-  document.getElementById("rtSub").textContent = accept.length ? `based on ${accept.length} accepted` : "";
-  document.getElementById("rt").innerHTML =
-      cell("c1", "Avg time to accept", accept, n => `${n} incident${n > 1 ? "s" : ""}`)
-    + cell("c2", "Avg time to resolve", resolve, n => `${n} incident${n > 1 ? "s" : ""}`)
-    + fastest;
-}
-
-// "Longest waiting" alert: oldest NEW incident waiting more than 5 minutes
-const LATE_MIN = 5;
+// Overdue alert: cases that missed their deadline (escalated to the Command Center)
+let lastOverdue = null;
 function nowPK() {   // current Pakistan time as "YYYY-MM-DD HH:MM:SS" (same format as the database)
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
 }
+// expired reports already seen on this browser (the banner hides them)
+function seenExpired() { try { return new Set(JSON.parse(localStorage.getItem("nx_seen_expired") || "[]")); } catch (e) { return new Set(); } }
+function markExpiredSeen(ids) {
+  const s = seenExpired(); ids.forEach(id => s.add(id));
+  try { localStorage.setItem("nx_seen_expired", JSON.stringify([...s])); } catch (e) {}
+}
+function viewExpired() {
+  markExpiredSeen(incidents.filter(isExpired).map(i => i.id));
+  setFilter("expired"); go("incidents"); drawLate();
+}
 function drawLate() {
   const box = document.getElementById("late");
-  const waiting = incidents.filter(isNew).sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const oldest = waiting[0];
-  const mins = oldest ? minutesBetween(oldest.created_at, nowPK()) : 0;
-  if (!oldest || mins < LATE_MIN) { if (box.classList.contains("show")) { box.classList.remove("show"); fitAll(); } return; }
-  const t = mins < 60 ? `${Math.floor(mins)} min` : `${Math.floor(mins / 60)} hr ${Math.floor(mins % 60)} min`;
-  const others = waiting.filter(i => minutesBetween(i.created_at, nowPK()) >= LATE_MIN).length - 1;
-  box.innerHTML = `<div class="l-ico">⚠️</div>
-    <div class="l-txt"><b>${EMOJI[oldest.type] || ""} ${esc(oldest.type)} · ${esc(oldest.location)}</b> has been waiting <em>${t}</em> with no response
-      <span>${esc(oldest.tracking_id)} · ${esc(depts(oldest))}${others > 0 ? ` · +${others} more waiting over ${LATE_MIN} min` : ""}</span></div>
-    <button onclick="openIncident(${oldest.id})">View ›</button>`;
+  const over = incidents.filter(isOverdue).sort((a, b) => deadline(a).left - deadline(b).left);
+  const seen = seenExpired();
+  const expired = incidents.filter(i => isExpired(i) && !seen.has(i.id));
+  if (lastOverdue !== null && over.length > lastOverdue) beep();   // a case just missed its deadline
+  lastOverdue = over.length;
+  if (!over.length && !expired.length) { if (box.classList.contains("show")) { box.classList.remove("show"); fitAll(); } return; }
+  if (over.length) {
+    const w = over[0], d = deadline(w);
+    box.innerHTML = `<div class="l-ico">⏰</div>
+      <div class="l-txt"><b>${EMOJI[w.type] || ""} ${esc(w.type)} · ${esc(w.location)}</b> was not ${d.kind === "accept" ? "accepted" : "resolved"} within its
+        <em>${d.limit} min</em> deadline
+        <span>${esc(w.tracking_id)} · ${esc(depts(w))} · escalated to Command Center${over.length > 1 ? ` · +${over.length - 1} more overdue` : ""}${expired.length ? ` · ${expired.length} expired` : ""}</span></div>
+      <button onclick="openIncident(${w.id})">View ›</button>`;
+  } else {
+    const w = expired[0];
+    box.innerHTML = `<div class="l-ico">⛔</div>
+      <div class="l-txt"><b>${expired.length} report${expired.length > 1 ? "s" : ""} expired</b> with no response from any team
+        <span>Latest: ${EMOJI[w.type] || ""} ${esc(w.type)} · ${esc(w.location)} · ${esc(w.tracking_id)}</span></div>
+      <button onclick="viewExpired()">View ›</button>
+      <button onclick="markExpiredSeen(incidents.filter(isExpired).map(i => i.id)); drawLate()" title="Hide" style="padding:9px 12px">✕</button>`;
+  }
   if (!box.classList.contains("show")) { box.classList.add("show"); fitAll(); }
 }
-setInterval(drawLate, 15000);   // keep the minutes counting up
+setInterval(drawLate, 5000);   // keep the overdue time counting up
 
 // Reports by source: Google Form / Website / IoT sensor
 function drawSources() {
@@ -801,12 +1089,336 @@ function drawSources() {
       <i><em style="width:${total ? n / total * 100 : 0}%;background:${color}"></em></i></div>`).join("");
 }
 
+// ---------- weekly report ----------
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+// A week runs Monday to Sunday. Its key is the Monday's date, e.g. "2026-11-23".
+const dUTC = s => new Date(s.slice(0, 10) + "T00:00:00Z");
+const isoDay = d => d.toISOString().slice(0, 10);
+function monthKey(t) {   // week key for a date/time string
+  if (!t) return "";
+  const d = dUTC(t); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return isoDay(d);
+}
+function weekEnd(k) { const d = dUTC(k); d.setUTCDate(d.getUTCDate() + 6); return isoDay(d); }
+const fmtD = (k, withYear) => `${+k.slice(8, 10)} ${MONTH_NAMES[+k.slice(5, 7) - 1].slice(0, withYear === "long" ? 99 : 3)}${withYear ? " " + k.slice(0, 4) : ""}`;
+function monthName(k) {   // "23 – 29 Nov 2026"
+  const e = weekEnd(k);
+  return k.slice(5, 7) === e.slice(5, 7) ? `${+k.slice(8, 10)} – ${fmtD(e, true)}` : `${fmtD(k, false)} – ${fmtD(e, true)}`;
+}
+const thisMonth = () => monthKey(todayPK());
+function todayPK() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date()); }
+function fmtDur(m) { if (m == null) return "–"; if (m < 1) return "< 1 min"; if (m < 60) return Math.round(m) + " min"; return (m / 60).toFixed(1) + " hr"; }
+
+function monthData(key) {
+  const end = weekEnd(key);
+  const list = incidents.filter(i => { const day = i.created_at.slice(0, 10); return day >= key && day <= end; }).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const evOf = (i, st) => events.find(e => e.incident_id === i.id && e.status === st);
+  const rows = list.map(i => {
+    const acc = evOf(i, "in_progress"), res = evOf(i, "resolved");
+    return { i, acc, res,
+      accMin: acc ? minutesBetween(i.created_at, acc.created_at) : null,
+      resMin: res ? minutesBetween(i.created_at, res.created_at) : null };
+  });
+  return { key, list, rows,
+    total: list.length,
+    resolved: list.filter(i => i.status === "resolved").length,
+    inprog: list.filter(i => i.status === "in_progress").length,
+    waiting: list.filter(isWaiting).length,
+    expired: list.filter(isExpired).length,
+    failed: list.filter(isExpired).length,
+    high: list.filter(i => i.severity === "high").length };
+}
+
+function drawMonthCard() {
+  const d = monthData(thisMonth());
+  document.getElementById("mrMonth").textContent = monthName(thisMonth());
+  const rate = d.total ? Math.round(d.resolved / d.total * 100) : 0;
+
+  // reports registered on each day of this week (only days up to today)
+  const today = todayPK(), names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const days = [];
+  for (let n = 0; n < 7; n++) {
+    const dt = dUTC(d.key); dt.setUTCDate(dt.getUTCDate() + n);
+    const day = isoDay(dt);
+    const list = d.list.filter(i => i.created_at.slice(0, 10) === day);
+    days.push({ day, label: names[dt.getUTCDay()], reg: list.length, res: list.filter(i => i.status === "resolved").length });
+  }
+  const shown = days.filter(x => x.day <= today);
+  const sig = d.key + "|" + shown.map(x => x.reg + "/" + x.res).join(",") + "|" + rate;
+  const box = document.getElementById("wa");
+  if (box.dataset.sig === sig) return;          // nothing changed -> don't redraw (keeps it calm)
+  box.dataset.sig = sig;
+
+  // positions: x across 7 days, y by number of reports (top padding leaves room for the bubble)
+  const W = 400, H = 120, top = 34, bottom = 108;
+  const max = Math.max(1, ...shown.map(x => x.reg));
+  const X = n => 14 + n * (W - 28) / 6;
+  const Y = v => bottom - (v / max) * (bottom - top);
+  const pts = shown.map((x, n) => [X(n), Y(x.reg)]);
+
+  // smooth curve through the points
+  let line = "";
+  if (pts.length) {
+    line = `M${pts[0][0]},${pts[0][1]}`;
+    for (let n = 0; n < pts.length - 1; n++) {
+      const p0 = pts[n - 1] || pts[n], p1 = pts[n], p2 = pts[n + 1], p3 = pts[n + 2] || p2;
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      line += ` C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p2[0]},${p2[1]}`;
+    }
+  }
+  const last = pts[pts.length - 1] || [X(0), bottom];
+  const path = document.getElementById("waPath"), area = document.getElementById("waArea");
+  path.setAttribute("d", line);
+  area.setAttribute("d", pts.length ? `${line} L${last[0]},${H} L${pts[0][0]},${H} Z` : "");
+
+  // dots and day names are HTML on top of the chart so they stay perfectly round
+  const pctX = x => (x / W * 100) + "%", pxY = y => (y / H * 120) + "px";
+  document.getElementById("waDots").innerHTML = pts.map((p, n) =>
+    `<span class="wa-dot draw${n === pts.length - 1 ? " last" : ""}" style="left:${pctX(p[0])};top:${pxY(p[1])};animation-delay:${0.15 + n * 0.18}s"
+       title="${fmtD(shown[n].day, true)}: ${shown[n].reg} registered, ${shown[n].res} resolved"></span>`).join("");
+  document.getElementById("waDays").innerHTML = days.map((x, n) => `<span class="${x.day === today ? "today" : ""}" style="left:${pctX(X(n))}">${x.label}</span>`).join("");
+  const tip = document.getElementById("waTip");
+  tip.style.left = `min(max(${pctX(last[0])}, 46px), calc(100% - 46px))`;
+  tip.style.top = pxY(last[1]);
+
+  // play the drawing animation again
+  const len = path.getTotalLength ? path.getTotalLength() * 1.2 : 1000;
+  path.style.strokeDasharray = len; path.style.setProperty("--len", len);
+  [path, area, tip].forEach(el => { el.classList.remove("draw"); void el.getBoundingClientRect(); el.classList.add("draw"); });
+  document.getElementById("wkRate").textContent = rate + "%";
+}
+
+// numbers count up smoothly to their new value
+function countTo(id, target, suffix) {
+  const el = document.getElementById(id);
+  const from = +(el.dataset.v || 0);
+  if (from === target) return;
+  el.dataset.v = target;
+  const start = performance.now(), dur = 1000;
+  const step = t => {
+    const p = Math.min(1, (t - start) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (target - from) * e) + suffix;
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// ---------- report week: pick a start date in a pop-up, the week (7 days) is worked out automatically ----------
+let repWeek = null;                 // start date of the chosen week ("YYYY-MM-DD")
+let pendingStart = null;            // start date being chosen in the pop-up
+let calView = null;                 // first day of the month shown ("YYYY-MM-01")
+const selectedWeek = () => repWeek || thisMonth();
+const addDays = (k, n) => { const d = dUTC(k); d.setUTCDate(d.getUTCDate() + n); return isoDay(d); };
+const longD = k => `${+k.slice(8, 10)} ${MONTH_NAMES[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}`;
+function fillMonths() {}            // (the report header shows the chosen week)
+
+function drawCalendar() {
+  const first = dUTC(calView), y = first.getUTCFullYear(), m = first.getUTCMonth();
+  document.getElementById("calTitle").textContent = `${MONTH_NAMES[m]} ${y}`;
+  const days = new Set(incidents.map(i => i.created_at.slice(0, 10)));
+  const today = todayPK(), endSel = addDays(pendingStart, 6);
+  let cur = monthKey(calView), html = "";
+  for (let n = 0; n < 42; n++) {
+    if (n >= 35 && +cur.slice(5, 7) - 1 !== m) break;
+    const d = dUTC(cur), future = cur > today;
+    const cls = [d.getUTCMonth() !== m ? "out" : "", cur === today ? "today" : "", days.has(cur) ? "has" : "",
+                 future ? "future" : "", cur >= pendingStart && cur <= endSel ? "in" : "",
+                 cur === pendingStart ? "first" : "", cur === endSel ? "last" : ""].join(" ");
+    html += `<span class="cal-d ${cls}" ${future ? "" : `onclick="setStart('${cur}')"`}>${d.getUTCDate()}</span>`;
+    cur = addDays(cur, 1);
+  }
+  document.getElementById("calGrid").innerHTML = html;
+  document.getElementById("wkStart").value = pendingStart;
+  document.getElementById("wkRange").innerHTML = `From <b>${longD(pendingStart)}</b> to <b>${longD(endSel)}</b> · 7 days`;
+}
+function setStart(day) {
+  if (!day || day > todayPK()) return;
+  pendingStart = day;
+  calView = day.slice(0, 8) + "01";
+  drawCalendar();
+}
+function openWeekPicker() {
+  pendingStart = selectedWeek();
+  calView = pendingStart.slice(0, 8) + "01";
+  document.getElementById("wkStart").max = todayPK();
+  drawCalendar();
+  document.getElementById("weekModal").classList.add("show");
+}
+function moveMonth(step) { const d = dUTC(calView); d.setUTCMonth(d.getUTCMonth() + step); calView = isoDay(d); drawCalendar(); }
+document.getElementById("calBtn").addEventListener("click", openWeekPicker);
+document.getElementById("calPrev").addEventListener("click", () => moveMonth(-1));
+document.getElementById("calNext").addEventListener("click", () => moveMonth(1));
+document.getElementById("calToday").addEventListener("click", () => setStart(thisMonth()));
+document.getElementById("wkStart").addEventListener("change", e => setStart(e.target.value));
+document.getElementById("wkApply").addEventListener("click", () => {
+  repWeek = pendingStart;
+  document.getElementById("repEmpty").style.display = "none";
+  document.getElementById("reportSheet").style.display = "block";
+  document.getElementById("repPdf").style.display = "";
+  document.getElementById("weekModal").classList.remove("show");
+  drawReport();
+});
+
+function drawReport() {
+  fillMonths();
+  const key = selectedWeek();
+  const d = monthData(key);
+  const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "–";
+  const inTime = x => x.i.status === "resolved" && !x.i.resolve_overdue && !x.i.accept_overdue;
+  const onTime = d.rows.filter(inTime).length;
+  const escalated = d.list.filter(i => i.accept_overdue || i.resolve_overdue).length;
+  const openN = d.list.filter(i => i.status !== "resolved" && !isExpired(i)).length;
+  // failed = no team responded in time (expired); late = handled, but after a deadline
+  const outcome = i => {
+    const [a, r] = [i.accept_limit || 5, i.resolve_limit || 60];
+    if (isExpired(i)) return `<b style="color:#b91c1c">Failed</b> – no team responded within ${r} min`;
+    const parts = [];
+    if (i.accept_overdue) parts.push(`accepted after the ${a} min limit`);
+    if (i.resolve_overdue) parts.push(i.status === "resolved" ? `resolved after the ${r} min limit` : `not resolved within ${r} min`);
+    return parts.length ? `<b style="color:#b45309">Late</b> – ${parts.join(", ")}` : "";
+  };
+  const problem = d.list.filter(i => outcome(i));
+  const failRows = problem.map((i, n) => `<tr><td>${n + 1}</td><td style="white-space:nowrap">${esc(i.tracking_id)}</td>
+      <td style="white-space:nowrap">${esc(when(i.created_at).replace(/, \d.*/, ""))}</td><td style="text-transform:capitalize">${esc(i.type)}</td>
+      <td>${esc(depts(i))}</td><td>${outcome(i)}</td></tr>`).join("");
+  const scope = me.role === "command" ? "All departments" : me.department + " Department";
+  const stamp = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Karachi", day: "numeric", month: "long", year: "numeric",
+                  hour: "numeric", minute: "2-digit", hour12: true }).format(new Date());
+
+  // department summary
+  const DEPTS = me.role === "command" ? ["Fire", "Hospital", "Police", "Traffic"] : [me.department];
+  const deptRows = DEPTS.map(dep => {
+    const r = d.list.filter(i => i.department.split(",").includes(dep));
+    const done = r.filter(i => i.status === "resolved").length;
+    const fail = r.filter(isExpired).length;
+    const ok = r.filter(i => i.status === "resolved" && !i.resolve_overdue && !i.accept_overdue).length;
+    return `<tr><td>${dep}</td><td>${r.length}</td><td>${done}</td><td>${r.length - done - fail}</td><td>${fail ? `<b style="color:#b91c1c">${fail}</b>` : 0}</td><td>${pct(done, r.length)}</td><td>${pct(ok, done)}</td></tr>`;
+  }).join("");
+
+  // resolved by (team that pressed Resolve)
+  const who = {};
+  d.rows.forEach(x => { if (x.res) { const n = x.res.by_user || "Unknown"; who[n] = (who[n] || 0) + 1; } });
+  const whoRows = Object.entries(who).sort((a, b) => b[1] - a[1])
+    .map(([n, c]) => `<tr><td>${esc(n)}</td><td>${c}</td><td>${pct(c, d.resolved)}</td></tr>`).join("")
+    || `<tr><td colspan="3" class="muted-c">No incidents were resolved this week</td></tr>`;
+
+  // by type
+  const TYPES = [["fire", "Fire"], ["smoke", "Smoke"], ["medical", "Medical"], ["accident", "Accident"], ["traffic", "Traffic"]];
+  const typeRows = TYPES.map(([k, n]) => [n, d.list.filter(i => i.type === k).length]).filter(x => x[1])
+    .map(([n, c]) => `<tr><td>${n}</td><td>${c}</td><td>${pct(c, d.total)}</td></tr>`).join("")
+    || `<tr><td colspan="3" class="muted-c">No incidents</td></tr>`;
+
+  // most common type, busiest department
+  const topType = TYPES.map(([k, n]) => [n, d.list.filter(i => i.type === k).length]).sort((a, b) => b[1] - a[1])[0];
+  const topDept = DEPTS.map(dep => [dep, d.list.filter(i => i.department.split(",").includes(dep)).length]).sort((a, b) => b[1] - a[1])[0];
+
+  // incident register
+  const listRows = d.rows.map((x, n) => `<tr><td>${n + 1}</td><td style="white-space:nowrap">${esc(x.i.tracking_id)}</td><td style="white-space:nowrap">${esc(when(x.i.created_at).replace(/, \d.*/, ""))}</td>
+      <td style="text-transform:capitalize">${esc(x.i.type)}</td><td>${esc(x.i.location)}</td><td>${esc(depts(x.i))}</td>
+      <td><span class="st ${x.i.status === "resolved" ? "ok" : isExpired(x.i) ? "exp" : isNew(x.i) ? "wait" : "prog"}">${isExpired(x.i) ? "Failed" : stText(x.i)}</span></td><td>${x.res ? esc(x.res.by_user || "–") : "–"}</td></tr>`).join("");
+
+  document.getElementById("reportSheet").innerHTML = `
+    <div class="r-head">
+      <div class="r-logo"><i>🚨</i><div><b>NEXORA</b><small>Smart City Emergency Communication and Network Management System</small></div></div>
+      <div class="r-title"><b>Weekly Incident Report</b><span>${monthName(key)}</span></div>
+    </div>
+    <table class="meta">
+      <tr><td>Reporting period</td><td>Week of ${monthName(key)}</td><td>Scope</td><td>${esc(scope)}</td></tr>
+      <tr><td>Prepared by</td><td>${esc(me.name)}</td><td>Date issued</td><td>${stamp}</td></tr>
+    </table>
+
+    <h4>1. Summary</h4>
+    <div class="r-cards">
+      <div class="r-card"><b>${d.total}</b><small>Cases registered</small></div>
+      <div class="r-card"><b>${d.resolved}</b><small>Cases resolved</small></div>
+      <div class="r-card"><b>${openN}</b><small>Cases open</small></div>
+      <div class="r-card fail"><b>${d.failed}</b><small>Failed (no response)</small></div>
+      <div class="r-card"><b>${pct(d.resolved, d.total)}</b><small>Resolution rate</small></div>
+      <div class="r-card"><b>${pct(onTime, d.resolved)}</b><small>Within deadline</small></div>
+    </div>
+    <p class="para">${d.total
+      ? `During the week of ${monthName(key)}, <b>${d.total}</b> emergency case${d.total > 1 ? "s were" : " was"} registered on the Nexora system, of which <b>${d.resolved}</b>
+         ${d.resolved === 1 ? "was" : "were"} resolved, giving a resolution rate of <b>${pct(d.resolved, d.total)}</b>.
+         ${d.resolved ? `<b>${pct(onTime, d.resolved)}</b> of resolved cases were handled within their deadline` : ""}${escalated ? ` and <b>${escalated}</b> case${escalated > 1 ? "s were" : " was"} escalated to the Command Center for missing a deadline` : ""}${d.failed ? `. <b>${d.failed}</b> case${d.failed > 1 ? "s" : ""} failed because no team responded in time` : ""}${d.resolved ? "." : ""}
+         The most common case type was <b>${topType[0].toLowerCase()}</b> (${topType[1]})${me.role === "command" ? `, and the <b>${topDept[0]}</b> department handled the most cases (${topDept[1]})` : ""}.`
+      : `No emergency cases were registered during the week of ${monthName(key)}.`}</p>
+
+    <h4>2. Cases by department</h4>
+    <table class="small"><tr><th>Department</th><th>Registered</th><th>Resolved</th><th>Open</th><th>Failed</th><th>Resolution rate</th><th>Within deadline</th></tr>${deptRows}</table>
+
+    <div class="two">
+      <div><h4>3. Resolved by</h4><table class="small"><tr><th>Team</th><th>Cases resolved</th><th>Share</th></tr>${whoRows}</table></div>
+      <div><h4>4. Cases by type</h4><table class="small"><tr><th>Type</th><th>Cases</th><th>Share</th></tr>${typeRows}</table></div>
+    </div>
+
+    <h4>5. Failed and late cases</h4>
+    ${problem.length ? `<table class="small"><tr><th>#</th><th>Tracking ID</th><th>Date</th><th>Type</th><th>Department</th><th>What happened</th></tr>${failRows}</table>`
+                     : `<div class="empty-r" style="padding:14px">✔ No failed or late cases this week. Every case was handled within its deadline.</div>`}
+
+    <h4>6. Case register</h4>
+    ${d.total ? `<table><tr><th>#</th><th>Tracking ID</th><th>Date</th><th>Type</th><th>Location</th><th>Department</th><th>Status</th><th>Resolved by</th></tr>${listRows}</table>`
+              : `<div class="empty-r">No cases to list.</div>`}
+
+    <div class="sign"><div>Prepared by<br><b>${esc(me.name)}</b></div><div>Approved by<br><b>&nbsp;</b></div></div>
+    <div class="r-foot"><span>NEXORA · Weekly Incident Report · ${monthName(key)}</span><span>Generated ${stamp}</span></div>`;
+}
+
+document.getElementById("mrView").addEventListener("click", () => go("reports"));
+document.getElementById("repPdf").addEventListener("click", () => {
+  drawReport();
+  const old = document.title;
+  document.title = "Nexora Weekly Report - " + monthName(selectedWeek()) + (me.role === "command" ? "" : " - " + me.department);
+  window.print();                       // choose "Save as PDF" in the print window
+  setTimeout(() => document.title = old, 1000);
+});
+
+// ---------- deadlines (SLA) ----------
+// returns { kind: "accept"/"resolve", left: minutes left (negative = overdue), limit } or null if resolved
+function deadline(i) {
+  if (i.status === "resolved" || !i.accept_limit) return null;
+  const age = minutesBetween(i.created_at, nowPK());
+  const kind = isNew(i) ? "accept" : "resolve";
+  const limit = kind === "accept" ? i.accept_limit : i.resolve_limit;
+  return { kind, limit, left: limit - age, expired: isExpired(i) };
+}
+const isOverdue = i => { const d = deadline(i); return !!d && d.left < 0 && !d.expired; };
+function mmss(m) {
+  const sec = Math.max(0, Math.round(Math.abs(m) * 60));
+  if (sec >= 3600) return `${Math.floor(sec / 3600)}h ${Math.floor(sec % 3600 / 60)}m`;
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+function slaState(d) { return d.expired ? "expired" : d.left < 0 ? "over" : d.left < 1 ? "soon" : ""; }
+function slaText(d) {
+  if (d.expired) return "⛔ Expired · no response";
+  if (d.left < 0) return d.kind === "accept" ? `⏰ Missed ${d.limit} min accept time` : `⏰ Missed ${d.limit} min resolve time`;
+  return `⏳ ${mmss(d.left)} to ${d.kind}`;
+}
+function slaHtml(i) {
+  const d = deadline(i);
+  if (!d) return "";
+  return `<span class="sla ${slaState(d)}" data-id="${i.id}">${slaText(d)}</span>`;
+}
+// update the countdowns on screen every second (labels stop changing once a deadline has passed)
+setInterval(() => {
+  let changed = false;
+  document.querySelectorAll(".sla[data-id]").forEach(el => {
+    const i = incidents.find(x => x.id === +el.dataset.id); if (!i) return;
+    const d = deadline(i); if (!d) return;
+    const cls = `sla ${slaState(d)}`;
+    if (el.className !== cls) changed = true;
+    el.textContent = slaText(d);
+    el.className = cls;
+  });
+  if (changed) draw();   // a case just became overdue / expired: refresh lists and alerts
+}, 1000);
+
 function setFilter(f) { filter = f; draw(); }
 document.getElementById("search").addEventListener("input", draw);
 
 // ---------- incident detail ----------
 function openIncident(id) {
   openId = id;
+  const inc = incidents.find(x => x.id === id);
+  if (inc && isExpired(inc)) markExpiredSeen([id]);
   drawDrawer();
   document.getElementById("drawer").classList.add("show");
   document.getElementById("drawerBg").classList.add("show");
@@ -825,6 +1437,8 @@ function drawDrawer() {
   const history = events.filter(e => e.incident_id === i.id);
   let actions;
   if (me.role === "command") actions = `<div class="view-note">👁️ The Command Center can view incidents. The department accepts and resolves them.</div>`;
+  else if (isExpired(i)) actions = `<div class="view-note" style="border-color:rgba(148,163,184,0.6)">⛔ This report expired: no team accepted it within ${i.resolve_limit} min. It stays on record. You can still accept it late.</div>
+      <div class="d-actions"><button class="btn-accept" onclick="act(${i.id}, 'accept')">✋ Accept late — team on the way</button></div>`;
   else if (isNew(i)) actions = `<div class="d-actions"><button class="btn-accept" onclick="act(${i.id}, 'accept')">✋ Accept — team on the way</button></div>`;
   else if (i.status === "in_progress") actions = `<div class="d-actions"><button class="btn-resolve" onclick="act(${i.id}, 'resolve')">✔ Mark as resolved</button></div>`;
   else actions = `<div class="view-note" style="border-color:rgba(34,197,94,0.5)">✅ This incident is resolved.</div>`;
@@ -839,10 +1453,12 @@ function drawDrawer() {
       <div class="d-box"><small>HANDLED BY</small><p>${esc(depts(i))}</p></div>
       <div class="d-box"><small>REPORTED AT</small><p>${esc(when(i.created_at))}</p></div>
     </div>
+    <div class="d-box"><small>DEADLINE</small><p>Accept within <b>${i.accept_limit} min</b> · Resolve within <b>${i.resolve_limit} min</b>
+      ${deadline(i) ? `<br><span style="display:inline-block;margin-top:6px">${slaHtml(i)}</span>` : (i.resolve_overdue || i.accept_overdue ? "<br>⚠️ Handled after the deadline" : "<br>✅ Handled within the deadline")}</p></div>
     ${i.reporter_name ? `<div class="d-box"><small>REPORTER</small><p>👤 ${esc(i.reporter_name)}<br>📞 ${esc(i.reporter_phone)}${i.reporter_email ? `<br>✉️ ${esc(i.reporter_email)}` : ""}</p></div>` : ""}
     ${actions}`;
   document.getElementById("dRight").innerHTML = `<h4>🕘 HISTORY</h4><div class="d-history">
-      ${history.map(e => `<div class="h-item ${e.status === "resolved" ? "res" : ""}"><b>${esc(e.note || e.status)}</b><span>${esc(when(e.created_at))}</span></div>`).join("")}
+      ${history.map(e => `<div class="h-item ${e.status === "resolved" ? "res" : e.status === "escalated" ? "esc" : ""}"><b>${esc(e.note || e.status)}</b><span>${esc(when(e.created_at))}</span></div>`).join("")}
     </div>`;
 }
 
@@ -905,20 +1521,27 @@ const profile = document.getElementById("profile");
 document.getElementById("pBtn").addEventListener("click", e => { e.stopPropagation(); profile.classList.toggle("open"); });
 document.addEventListener("click", e => { if (!profile.contains(e.target)) profile.classList.remove("open"); });
 
+// greeting by Pakistan time: morning 5 AM-12 PM, afternoon 12-4 PM, evening 4-9 PM, night after 9 PM
+function updateGreeting() {
+  if (typeof me === "undefined" || !me) return;
+  const hour = +new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Karachi" }).format(new Date());
+  const greet = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 16 ? "Good afternoon" : hour >= 16 && hour < 21 ? "Good evening" : "Good night";
+  document.getElementById("hello").textContent = `${greet}, ${me.name} 👋`;
+}
+setInterval(updateGreeting, 60000);   // changes by itself when the time passes (no refresh needed)
+
 function showMe() {
   const icon = me.role === "command" ? "🛡️" : (DEPT_ICON[me.department] || "👤");
   const role = me.role === "command" ? "COMMAND CENTER" : me.department.toUpperCase() + " DEPARTMENT";
-  const hour = +new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Karachi" }).format(new Date());
-  const greet = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : hour >= 17 && hour < 21 ? "Good evening" : "Good night";
   for (const id of ["pAvatar", "sAvatar"]) document.getElementById(id).textContent = icon;
   for (const id of ["pName", "sName"]) document.getElementById(id).textContent = me.name;
   document.getElementById("pUser").textContent = "@" + me.username;
   document.getElementById("sUser").textContent = "@" + me.username;
   document.getElementById("sRole").textContent = role;
   document.getElementById("role").textContent = role;
-  document.getElementById("hello").textContent = `${greet}, ${me.name} 👋`;
+  updateGreeting();
   const scope = me.role === "command" ? "All departments" : me.department + " department only";
-  document.getElementById("helloSub").textContent = scope + " · updated live";
+  document.getElementById("helloSub").textContent = "Here's what's happening across your systems today · " + scope.toLowerCase();
   document.getElementById("incSub").textContent = scope + " · updated live";
   document.getElementById("logSub").textContent = scope;
 }
@@ -931,7 +1554,12 @@ function openModal(id) {
   m.classList.add("show");
   setTimeout(() => m.querySelector("input").focus(), 50);
 }
-function closeModals() { document.querySelectorAll(".modal-bg").forEach(m => m.classList.remove("show")); }
+function closeModals() {
+  const weekWasOpen = document.getElementById("weekModal").classList.contains("show");
+  document.querySelectorAll(".modal-bg").forEach(m => m.classList.remove("show"));
+  // cancelled the week picker before any report was shown -> go back to the page you came from
+  if (weekWasOpen && !repWeek && currentPage === "reports") go(prevPage === "reports" ? "overview" : prevPage);
+}
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeModals));
 document.querySelectorAll(".modal-bg").forEach(m => m.addEventListener("click", e => { if (e.target === m) closeModals(); }));
 document.addEventListener("keydown", e => { if (e.key === "Escape") { closeModals(); closeDrawer(); } });
@@ -1012,6 +1640,17 @@ function tick() {
 }
 tick();
 setInterval(tick, 1000);
+
+// ---------- make the app exactly as tall as the window (works with any zoom) ----------
+function fitHeight() {
+  const app = document.querySelector(".app");
+  if (window.innerWidth <= 800) { app.style.height = "auto"; return; }
+  app.style.height = "100vh";
+  const h = app.getBoundingClientRect().height;
+  if (h) app.style.height = (100 * window.innerHeight / h) + "vh";
+}
+fitHeight();
+window.addEventListener("resize", () => { fitHeight(); fitOverview(); fitAll(); });
 
 // ---------- start ----------
 (async () => {

@@ -48,6 +48,15 @@
   .brand b { display: block; font-size: 1.55cqw; font-weight: 700; letter-spacing: 0.03cqw; line-height: 1.2; }
   .brand small { display: block; font-size: 0.9cqw; font-weight: 500; color: #eaf2ff; margin-top: 0.3cqw; }
 
+  /* ===== back button (under the login form) ===== */
+  .back { align-self: center; margin-top: 1.1cqw; display: inline-flex; align-items: center; gap: 0.6cqw;
+          padding: 0.65cqw 1.5cqw; border-radius: 99px; font-size: 1cqw; font-weight: 700; color: #e6f6ff;
+          background: rgba(3,10,22,0.5); border: 1px solid rgba(34,211,238,0.4); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+          transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s; }
+  .back:hover { border-color: #22d3ee; box-shadow: 0 0 1.4cqw rgba(34,211,238,0.35); transform: translateX(-2px); }
+  .back span { transition: transform 0.2s; }
+  .back:hover span { transform: translateX(-3px); }
+
   /* ===== left text ===== */
   .hero-text { position: absolute; left: 9.2cqw; top: 17.2cqw; z-index: 2; animation: rise 0.4s ease both 0.05s; }
   .live { display: inline-flex; align-items: center; gap: 0.6cqw; padding: 0.35cqw 0.85cqw; border-radius: 99px; font-size: 0.95cqw; font-weight: 600;
@@ -61,7 +70,7 @@
 
   /* ===== login box (right side) ===== */
   .login {
-    position: absolute; right: 5.2cqw; top: 10.4cqw; width: 28.9cqw; height: 33.5cqw; z-index: 4;
+    position: absolute; right: 5.2cqw; top: 8.9cqw; width: 28.9cqw; height: 36.5cqw; z-index: 4;
     padding: 1.7cqw 2.3cqw 2cqw; border-radius: 1.6cqw; box-sizing: border-box;
     display: flex; flex-direction: column; justify-content: center;
     background: linear-gradient(180deg, rgba(7,26,44,0.62), rgba(3,10,22,0.62));
@@ -136,6 +145,7 @@
     .frame { width: 94vw; aspect-ratio: auto; min-height: 150cqw; }
     .hero-text { display: none; }
     .brand { left: 5cqw; top: 5cqw; gap: 3cqw; }
+    .back { font-size: 3.2cqw; padding: 2cqw 3.5cqw; gap: 1.5cqw; margin-top: 4cqw; }
     .brand-icon { width: 10cqw; height: 10cqw; font-size: 5cqw; border-radius: 2.5cqw; }
     .brand b { font-size: 4.5cqw; } .brand small { font-size: 2.4cqw; }
     .login { left: 5cqw; right: 5cqw; top: 22cqw; width: auto; height: auto; padding: 6cqw; border-radius: 4cqw; }
@@ -208,6 +218,7 @@
       <div class="error" id="error"></div>
       <button class="btn-login" id="login"><span class="spin"></span><span id="loginText">Login</span><span class="arrow">→</span></button>
       <div class="secure">Secure Access</div>
+      <a class="back" href="index.html"><span>←</span> Back to home</a>
     </div>
   </div>
 
