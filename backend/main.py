@@ -19,7 +19,7 @@ TOPIC = "nexora/alerts/#"
 
 # Google Form: paste your Apps Script web app link here, ending with ?key=YOUR_SECRET
 # Leave it as "" to switch the Google Form off.
-GFORM_URL = " "
+GFORM_URL = ""
 _link_file = Path(__file__).resolve().parent / "gform_url.txt"   # the secret link is kept in this file, not on GitHub
 if _link_file.exists(): GFORM_URL = _link_file.read_text().strip()
 GFORM_EVERY = 10  # seconds between checks
@@ -80,6 +80,8 @@ def create_incident(kind, location, description, severity, source, name=None, ph
                 (cur.lastrowid, f"Reported by {source}" + (f" via {via}" if via else "")))
     con.execute("INSERT INTO incident_updates (incident_id, status, note) VALUES (?, 'assigned', ?)",
                 (cur.lastrowid, "Assigned to " + " and ".join(departments)))
+    for dep in departments:      # every department responds to its own part of the case
+        con.execute("INSERT INTO responses (incident_id, department, status) VALUES (?,?, 'assigned')", (cur.lastrowid, dep))
     con.commit()
     con.close()
     print(f"New incident {tid}: {kind} at {location} -> {', '.join(departments)}")
@@ -218,6 +220,17 @@ def upgrade_database():
     for column in ("accept_overdue", "resolve_overdue"):   # 1 = deadline missed and escalated
         if column not in columns:
             con.execute(f"ALTER TABLE incidents ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
+    # one row per department per case, so Police and Hospital each accept and resolve their own part
+    con.execute("""CREATE TABLE IF NOT EXISTS responses (
+        incident_id INTEGER NOT NULL, department TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'assigned',
+        accept_overdue INTEGER NOT NULL DEFAULT 0, resolve_overdue INTEGER NOT NULL DEFAULT 0,
+        accepted_at TEXT, resolved_at TEXT, accepted_by TEXT, resolved_by TEXT,
+        PRIMARY KEY (incident_id, department))""")
+    for inc in con.execute("SELECT * FROM incidents WHERE id NOT IN (SELECT incident_id FROM responses)").fetchall():
+        st = "assigned" if inc["status"] == "reported" else inc["status"]
+        for dep in inc["department"].split(","):
+            con.execute("INSERT INTO responses (incident_id, department, status, accept_overdue, resolve_overdue) "
+                        "VALUES (?,?,?,?,?)", (inc["id"], dep, st, inc["accept_overdue"], inc["resolve_overdue"]))
     user_columns = [r["name"] for r in con.execute("PRAGMA table_info(users)")]
     if "active" not in user_columns:          # 0 = disabled by the Command Center
         con.execute("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
@@ -229,26 +242,48 @@ def upgrade_database():
 
 
 # ---------- deadlines: escalate cases that are not handled in time ----------
+def sync_incident(con, incident_id):
+    """The whole case follows its departments: resolved only when every department has resolved it."""
+    rs = con.execute("SELECT * FROM responses WHERE incident_id=?", (incident_id,)).fetchall()
+    if not rs:
+        return
+    if all(r["status"] == "resolved" for r in rs):
+        status = "resolved"
+    elif any(r["status"] in ("in_progress", "resolved") for r in rs):
+        status = "in_progress"
+    else:
+        status = "assigned"
+    con.execute("UPDATE incidents SET status=?, accept_overdue=?, resolve_overdue=?, updated_at=datetime('now','localtime') WHERE id=?",
+                (status, int(any(r["accept_overdue"] for r in rs)), int(any(r["resolve_overdue"] for r in rs)), incident_id))
+
+
 def sla_check_once():
     con = db()
     now = datetime.now()
-    rows = con.execute("SELECT * FROM incidents WHERE status != 'resolved'").fetchall()
-    for inc in rows:
-        accept_limit, resolve_limit = SLA.get(inc["type"], (5, 60))
-        waited = (now - datetime.strptime(inc["created_at"], "%Y-%m-%d %H:%M:%S")).total_seconds() / 60
-        if inc["status"] in ("reported", "assigned") and not inc["accept_overdue"] and waited >= accept_limit:
-            con.execute("UPDATE incidents SET accept_overdue=1 WHERE id=?", (inc["id"],))
-            con.execute("INSERT INTO incident_updates (incident_id, status, note) VALUES (?, 'escalated', ?)",
-                        (inc["id"], f"Not accepted within {accept_limit} min - escalated to Command Center"))
-            print(f"ESCALATED {inc['tracking_id']}: not accepted within {accept_limit} min")
-        if not inc["resolve_overdue"] and waited >= resolve_limit:
-            con.execute("UPDATE incidents SET resolve_overdue=1 WHERE id=?", (inc["id"],))
-            if inc["status"] in ("reported", "assigned"):   # nobody ever accepted it: the report expires
-                note = f"Expired - no team responded within {resolve_limit} min"
+    rows = con.execute("SELECT r.*, i.type, i.created_at, i.tracking_id FROM responses r JOIN incidents i ON i.id = r.incident_id "
+                       "WHERE r.status != 'resolved'").fetchall()
+    changed = set()
+    for r in rows:
+        accept_limit, resolve_limit = SLA.get(r["type"], (5, 60))
+        waited = (now - datetime.strptime(r["created_at"], "%Y-%m-%d %H:%M:%S")).total_seconds() / 60
+        dep = r["department"]
+        if r["status"] == "assigned" and not r["accept_overdue"] and waited >= accept_limit:
+            con.execute("UPDATE responses SET accept_overdue=1 WHERE incident_id=? AND department=?", (r["incident_id"], dep))
+            note = f"{dep} did not accept within {accept_limit} min - escalated to Command Center"
+            con.execute("INSERT INTO incident_updates (incident_id, status, note) VALUES (?, 'escalated', ?)", (r["incident_id"], note))
+            print(f"ESCALATED {r['tracking_id']}: {note}")
+            changed.add(r["incident_id"])
+        if not r["resolve_overdue"] and waited >= resolve_limit:
+            con.execute("UPDATE responses SET resolve_overdue=1 WHERE incident_id=? AND department=?", (r["incident_id"], dep))
+            if r["status"] == "assigned":     # this department never accepted it
+                note = f"Expired - {dep} did not respond within {resolve_limit} min"
             else:
-                note = f"Not resolved within {resolve_limit} min - escalated to Command Center"
-            con.execute("INSERT INTO incident_updates (incident_id, status, note) VALUES (?, 'escalated', ?)", (inc["id"], note))
-            print(f"{inc['tracking_id']}: {note}")
+                note = f"{dep} did not resolve within {resolve_limit} min - escalated to Command Center"
+            con.execute("INSERT INTO incident_updates (incident_id, status, note) VALUES (?, 'escalated', ?)", (r["incident_id"], note))
+            print(f"{r['tracking_id']}: {note}")
+            changed.add(r["incident_id"])
+    for incident_id in changed:
+        sync_incident(con, incident_id)
     con.commit()
     con.close()
 
@@ -316,11 +351,13 @@ def track(tracking_id: str):
     updates = con.execute(
         "SELECT status, note, created_at FROM incident_updates WHERE incident_id=? ORDER BY id",
         (inc["id"],)).fetchall()
+    responses = [{"department": r["department"], "status": r["status"]} for r in
+                 con.execute("SELECT department, status FROM responses WHERE incident_id=? ORDER BY rowid", (inc["id"],))]
     con.close()
     # Only safe fields: no name or phone number
     return {"tracking_id": inc["tracking_id"], "type": inc["type"], "location": inc["location"],
             "department": inc["department"], "status": inc["status"],
-            "created_at": inc["created_at"], "updates": [dict(u) for u in updates],
+            "created_at": inc["created_at"], "updates": [dict(u) for u in updates], "responses": responses,
             "delayed": bool(inc["accept_overdue"]) and inc["status"] in ("reported", "assigned"),
             "expired": bool(inc["resolve_overdue"]) and inc["status"] in ("reported", "assigned")}
 
@@ -437,15 +474,15 @@ def departments(authorization: str = Header(None)):
     require_command(authorization)
     con = db()
     users = con.execute("SELECT * FROM users WHERE role='department' ORDER BY id").fetchall()
-    incidents = con.execute("SELECT * FROM incidents").fetchall()
+    responses = con.execute("SELECT r.*, i.updated_at FROM responses r JOIN incidents i ON i.id = r.incident_id").fetchall()
     sessions = {r["user_id"]: r["n"] for r in con.execute("SELECT user_id, COUNT(*) AS n FROM sessions GROUP BY user_id")}
     con.close()
     today = datetime.now()
     week_start = (today - timedelta(days=today.weekday())).strftime("%Y-%m-%d")
     out = []
     for u in users:
-        mine = [i for i in incidents if u["department"] in i["department"].split(",")]
-        expired = [i for i in mine if i["resolve_overdue"] and i["status"] in ("reported", "assigned")]
+        mine = [r for r in responses if r["department"] == u["department"]]     # this department's own part of each case
+        expired = [r for r in mine if r["resolve_overdue"] and r["status"] == "assigned"]
         seen = u["last_seen"]
         online = bool(seen) and sessions.get(u["id"], 0) > 0 and \
             (today - datetime.strptime(seen, "%Y-%m-%d %H:%M:%S")).total_seconds() < 90
@@ -454,10 +491,10 @@ def departments(authorization: str = Header(None)):
             "active": bool(u["active"]), "online": online and bool(u["active"]),
             "last_login": u["last_login"], "last_seen": seen, "sessions": sessions.get(u["id"], 0),
             "total": len(mine),
-            "open": sum(1 for i in mine if i["status"] != "resolved" and i not in expired),
-            "resolved": sum(1 for i in mine if i["status"] == "resolved"),
-            "resolved_week": sum(1 for i in mine if i["status"] == "resolved" and i["updated_at"][:10] >= week_start),
-            "missed": sum(1 for i in mine if i["accept_overdue"] or i["resolve_overdue"]),
+            "open": sum(1 for r in mine if r["status"] != "resolved" and r not in expired),
+            "resolved": sum(1 for r in mine if r["status"] == "resolved"),
+            "resolved_week": sum(1 for r in mine if r["status"] == "resolved" and (r["resolved_at"] or r["updated_at"])[:10] >= week_start),
+            "missed": sum(1 for r in mine if r["accept_overdue"] or r["resolve_overdue"]),
             "expired": len(expired),
         })
     return out
@@ -522,12 +559,16 @@ def incidents(authorization: str = Header(None)):
     user = current_user(authorization)
     con = db()
     rows = con.execute("SELECT * FROM incidents ORDER BY id DESC").fetchall()
+    resp = {}
+    for r in con.execute("SELECT * FROM responses ORDER BY rowid"):
+        resp.setdefault(r["incident_id"], []).append(dict(r))
     con.close()
     out = []
     for r in rows:
         if can_handle(user, r):
             d = dict(r)
             d["accept_limit"], d["resolve_limit"] = SLA.get(r["type"], (5, 60))
+            d["responses"] = resp.get(r["id"], [])
             out.append(d)
     return out
 
@@ -544,21 +585,35 @@ def change_status(incident_id, new_status, allowed_from, note, authorization):
     if not can_handle(user, inc):
         con.close()
         raise HTTPException(403, "This incident belongs to another department")
-    if inc["status"] not in allowed_from:
+    dep = user["department"]
+    mine = con.execute("SELECT * FROM responses WHERE incident_id=? AND department=?", (incident_id, dep)).fetchone()
+    if not mine:
         con.close()
-        raise HTTPException(400, f"Incident is already {inc['status']}")
-    con.execute("UPDATE incidents SET status=?, updated_at=datetime('now','localtime') WHERE id=?",
-                (new_status, incident_id))
+        raise HTTPException(404, "Your department has no part in this incident")
+    if mine["status"] not in allowed_from:
+        con.close()
+        raise HTTPException(400, f"Your department has already {'resolved' if mine['status'] == 'resolved' else 'accepted'} this incident")
+    if new_status == "in_progress":
+        con.execute("UPDATE responses SET status=?, accepted_at=datetime('now','localtime'), accepted_by=? WHERE incident_id=? AND department=?",
+                    (new_status, user["full_name"], incident_id, dep))
+    else:
+        con.execute("UPDATE responses SET status=?, resolved_at=datetime('now','localtime'), resolved_by=? WHERE incident_id=? AND department=?",
+                    (new_status, user["full_name"], incident_id, dep))
     con.execute("INSERT INTO incident_updates (incident_id, status, note, by_user) VALUES (?,?,?,?)",
                 (incident_id, new_status, note.format(name=user["full_name"]), user["full_name"]))
+    sync_incident(con, incident_id)
+    whole = con.execute("SELECT status FROM incidents WHERE id=?", (incident_id,)).fetchone()["status"]
+    if new_status == "resolved" and whole == "resolved" and "," in inc["department"]:
+        con.execute("INSERT INTO incident_updates (incident_id, status, note) VALUES (?, 'resolved', ?)",
+                    (incident_id, "Case closed - every department has resolved its part"))
     con.commit()
     con.close()
-    return {"ok": True, "status": new_status}
+    return {"ok": True, "status": new_status, "case_status": whole}
 
 
 @app.post("/api/incidents/{incident_id}/accept")
 def accept(incident_id: int, authorization: str = Header(None)):
-    return change_status(incident_id, "in_progress", ("reported", "assigned"),
+    return change_status(incident_id, "in_progress", ("assigned",),
                          "Accepted by {name}, team on the way", authorization)
 
 

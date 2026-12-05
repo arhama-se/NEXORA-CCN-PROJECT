@@ -641,6 +641,17 @@ html{background:linear-gradient(rgba(3,9,20,0.78),rgba(3,9,20,0.78)),url("commna
   .pp-row .set-btn { flex-shrink: 0; }
   /* Incidents page: no overview boxes, just the list */
   #kpis2 { display: none !important; }
+  /* shared cases: each department's part */
+  .parts { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+  .part { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap;
+          color: #cbd5e1; background: rgba(148,163,184,0.12); border: 1px solid rgba(148,163,184,0.3); }
+  .part.p-in_progress { color: #67e8f9; background: rgba(34,211,238,0.1); border-color: rgba(34,211,238,0.4); }
+  .part.p-resolved { color: #86efac; background: rgba(34,197,94,0.1); border-color: rgba(34,197,94,0.4); }
+  .part.me { box-shadow: 0 0 0 1px rgba(255,255,255,0.5); }
+  .resp-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(148,163,184,0.12); }
+  .resp-row:first-of-type { border-top: none; }
+  .resp-row b { min-width: 110px; } .resp-row .part { font-size: 12px; padding: 3px 9px; }
+  .resp-row em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -1058,7 +1069,7 @@ function draw() {
       <td class="type">${EMOJI[i.type] || "⚠️"} ${esc(i.type)}</td>
       <td>${esc(i.location)}</td>
       <td><span class="pill sv-${i.severity}">${i.severity}</span></td>
-      <td><span class="pill st-${stKey(i)}">${stText(i)}</span></td>
+      <td><span class="pill st-${stKey(i)}">${stText(i)}</span>${partsHtml(i)}</td>
       <td>${slaHtml(i) || (i.resolve_overdue ? '<span class="cell-muted">Resolved late</span>' : '<span class="cell-muted">On time</span>')}</td>
       <td class="cell-muted hide-sm">${source(i)}</td>
       <td class="cell-muted hide-sm" title="${esc(when(i.created_at))}">${hhmm(i.created_at)}</td>
@@ -1548,6 +1559,8 @@ function drawDrawer() {
       <div class="d-actions"><button class="btn-accept" onclick="act(${i.id}, 'accept')">✋ Accept late — team on the way</button></div>`;
   else if (isNew(i)) actions = `<div class="d-actions"><button class="btn-accept" onclick="act(${i.id}, 'accept')">✋ Accept — team on the way</button></div>`;
   else if (i.status === "in_progress") actions = `<div class="d-actions"><button class="btn-resolve" onclick="act(${i.id}, 'resolve')">✔ Mark as resolved</button></div>`;
+  else if (me.role !== "command" && i.case_status !== "resolved")
+    actions = `<div class="view-note" style="border-color:rgba(34,197,94,0.5)">✅ Your department has resolved its part. The case closes when the other department finishes too.</div>`;
   else actions = `<div class="view-note" style="border-color:rgba(34,197,94,0.5)">✅ This incident is resolved.</div>`;
 
   document.getElementById("dLeft").innerHTML = `
@@ -1560,6 +1573,11 @@ function drawDrawer() {
       <div class="d-box"><small>HANDLED BY</small><p>${esc(depts(i))}</p></div>
       <div class="d-box"><small>REPORTED AT</small><p>${esc(when(i.created_at))}</p></div>
     </div>
+    ${(i.responses || []).length > 1 ? `<div class="d-box"><small>EACH DEPARTMENT</small>
+      ${i.responses.map(r => `<div class="resp-row"><b>${DEPT_ICON[r.department] || ""} ${esc(r.department)}</b>
+        <span class="part p-${r.status}">${RESP_ICON[r.status] || ""} ${r.status === "assigned" && r.resolve_overdue ? "no response" : RESP_TEXT[r.status] || r.status}</span>
+        <em>${r.resolved_at ? "resolved " + esc(when(r.resolved_at)) : r.accepted_at ? "accepted " + esc(when(r.accepted_at)) : ""}</em></div>`).join("")}
+      <p style="margin-top:6px;font-size:12.5px;color:var(--muted)">The case is resolved only when every department has resolved its part.</p></div>` : ""}
     <div class="d-box"><small>DEADLINE</small><p>Accept within <b>${i.accept_limit} min</b> · Resolve within <b>${i.resolve_limit} min</b>
       ${deadline(i) ? `<br><span style="display:inline-block;margin-top:6px">${slaHtml(i)}</span>` : (i.resolve_overdue || i.accept_overdue ? "<br>⚠️ Handled after the deadline" : "<br>✅ Handled within the deadline")}</p></div>
     ${i.reporter_name ? `<div class="d-box"><small>REPORTER</small><p>👤 ${esc(i.reporter_name)}<br>📞 ${esc(i.reporter_phone)}${i.reporter_email ? `<br>✉️ ${esc(i.reporter_email)}` : ""}</p></div>` : ""}
@@ -1577,10 +1595,29 @@ async function act(id, action) {
   } catch (e) { toast(e.message, true); }
 }
 
+// ---------- each department has its own part of a shared case (e.g. Police + Hospital) ----------
+const RESP_ICON = { assigned: "⏳", in_progress: "🚨", resolved: "✔" };
+const RESP_TEXT = { assigned: "waiting", in_progress: "on the way", resolved: "resolved" };
+function myPart(i) {
+  i.case_status = i.status;
+  if (me.role !== "command") {
+    const mine = (i.responses || []).find(r => r.department === me.department);
+    if (mine) { i.status = mine.status; i.accept_overdue = mine.accept_overdue; i.resolve_overdue = mine.resolve_overdue; }
+  }
+  return i;
+}
+// small "Police ✔ · Hospital ⏳" line for cases shared by more than one department
+function partsHtml(i) {
+  const rs = i.responses || [];
+  if (rs.length < 2) return "";
+  return `<div class="parts">${rs.map(r => `<span class="part p-${r.status}${r.department === me.department ? " me" : ""}"
+      title="${esc(r.department)}: ${RESP_TEXT[r.status] || r.status}">${esc(r.department)} ${RESP_ICON[r.status] || ""}</span>`).join("")}</div>`;
+}
+
 // ---------- loading data every 3 seconds ----------
 async function load() {
   try {
-    incidents = await api("/api/incidents");
+    incidents = (await api("/api/incidents")).map(myPart);
     events = await api("/api/events");
     if (knownIds) {
       const arrived = incidents.filter(i => !knownIds.has(i.id));
