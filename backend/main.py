@@ -3,7 +3,7 @@
 # - IoT sensors send alerts through MQTT (Mosquitto)
 # - Department staff and the Command Center log in and handle incidents
 import hashlib, hmac, json, secrets, sqlite3, threading, time, urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -19,7 +19,7 @@ TOPIC = "nexora/alerts/#"
 
 # Google Form: paste your Apps Script web app link here, ending with ?key=YOUR_SECRET
 # Leave it as "" to switch the Google Form off.
-GFORM_URL = ""
+GFORM_URL = " "
 _link_file = Path(__file__).resolve().parent / "gform_url.txt"   # the secret link is kept in this file, not on GitHub
 if _link_file.exists(): GFORM_URL = _link_file.read_text().strip()
 GFORM_EVERY = 10  # seconds between checks
@@ -102,6 +102,25 @@ def current_user(authorization):
     con.close()
     if not user:
         raise HTTPException(401, "Please log in")
+    if not user["active"]:
+        raise HTTPException(401, "This account has been disabled by the Command Center")
+    now = time.time()
+    if now - last_seen_saved.get(user["id"], 0) > 20:      # save at most every 20 s
+        last_seen_saved[user["id"]] = now
+        con = db()
+        con.execute("UPDATE users SET last_seen=? WHERE id=?", (time.strftime("%Y-%m-%d %H:%M:%S"), user["id"]))
+        con.commit()
+        con.close()
+    return user
+
+
+last_seen_saved = {}   # user id -> when last_seen was last written
+
+
+def require_command(authorization):
+    user = current_user(authorization)
+    if user["role"] != "command":
+        raise HTTPException(403, "Only the Command Center can manage departments")
     return user
 
 
@@ -199,6 +218,12 @@ def upgrade_database():
     for column in ("accept_overdue", "resolve_overdue"):   # 1 = deadline missed and escalated
         if column not in columns:
             con.execute(f"ALTER TABLE incidents ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
+    user_columns = [r["name"] for r in con.execute("PRAGMA table_info(users)")]
+    if "active" not in user_columns:          # 0 = disabled by the Command Center
+        con.execute("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
+    for column in ("last_login", "last_seen"):
+        if column not in user_columns:
+            con.execute(f"ALTER TABLE users ADD COLUMN {column} TEXT")
     con.commit()
     con.close()
 
@@ -313,8 +338,13 @@ def login(body: Login):
     if not user or not check_password(body.password, user["password_hash"]):
         con.close()
         raise HTTPException(401, "Wrong username or password")
+    if not user["active"]:
+        con.close()
+        raise HTTPException(403, "This account has been disabled by the Command Center")
     token = secrets.token_hex(24)
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
     con.execute("INSERT INTO sessions (token, user_id) VALUES (?,?)", (token, user["id"]))
+    con.execute("UPDATE users SET last_login=?, last_seen=? WHERE id=?", (now, now, user["id"]))
     con.commit()
     con.close()
     return {"token": token, "name": user["full_name"], "role": user["role"],
@@ -380,6 +410,107 @@ def change_password(body: NewPassword, authorization: str = Header(None)):
     con.execute("UPDATE users SET password_hash=? WHERE id=?", (hash_password(body.new_password), u["id"]))
     # log out every OTHER browser using this account; this one stays logged in
     con.execute("DELETE FROM sessions WHERE user_id=? AND token<>?", (u["id"], token))
+    con.commit()
+    con.close()
+    return {"ok": True}
+
+
+# ---------- COMMAND CENTER: department accounts ----------
+class ActiveFlag(BaseModel):
+    active: bool
+
+
+class ResetPassword(BaseModel):
+    new_password: str
+
+
+def department_account(con, user_id):
+    u = con.execute("SELECT * FROM users WHERE id=? AND role='department'", (user_id,)).fetchone()
+    if not u:
+        con.close()
+        raise HTTPException(404, "Department account not found")
+    return u
+
+
+@app.get("/api/departments")
+def departments(authorization: str = Header(None)):
+    require_command(authorization)
+    con = db()
+    users = con.execute("SELECT * FROM users WHERE role='department' ORDER BY id").fetchall()
+    incidents = con.execute("SELECT * FROM incidents").fetchall()
+    sessions = {r["user_id"]: r["n"] for r in con.execute("SELECT user_id, COUNT(*) AS n FROM sessions GROUP BY user_id")}
+    con.close()
+    today = datetime.now()
+    week_start = (today - timedelta(days=today.weekday())).strftime("%Y-%m-%d")
+    out = []
+    for u in users:
+        mine = [i for i in incidents if u["department"] in i["department"].split(",")]
+        expired = [i for i in mine if i["resolve_overdue"] and i["status"] in ("reported", "assigned")]
+        seen = u["last_seen"]
+        online = bool(seen) and sessions.get(u["id"], 0) > 0 and \
+            (today - datetime.strptime(seen, "%Y-%m-%d %H:%M:%S")).total_seconds() < 90
+        out.append({
+            "id": u["id"], "username": u["username"], "name": u["full_name"], "department": u["department"],
+            "active": bool(u["active"]), "online": online and bool(u["active"]),
+            "last_login": u["last_login"], "last_seen": seen, "sessions": sessions.get(u["id"], 0),
+            "total": len(mine),
+            "open": sum(1 for i in mine if i["status"] != "resolved" and i not in expired),
+            "resolved": sum(1 for i in mine if i["status"] == "resolved"),
+            "resolved_week": sum(1 for i in mine if i["status"] == "resolved" and i["updated_at"][:10] >= week_start),
+            "missed": sum(1 for i in mine if i["accept_overdue"] or i["resolve_overdue"]),
+            "expired": len(expired),
+        })
+    return out
+
+
+@app.post("/api/departments/{user_id}/active")
+def set_department_active(user_id: int, body: ActiveFlag, authorization: str = Header(None)):
+    boss = require_command(authorization)
+    con = db()
+    u = department_account(con, user_id)
+    con.execute("UPDATE users SET active=? WHERE id=?", (1 if body.active else 0, user_id))
+    if not body.active:
+        con.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))      # log them out everywhere
+    con.commit()
+    con.close()
+    print(f"{boss['username']} {'enabled' if body.active else 'disabled'} the account {u['username']}")
+    return {"ok": True}
+
+
+@app.post("/api/departments/{user_id}/password")
+def reset_department_password(user_id: int, body: ResetPassword, authorization: str = Header(None)):
+    require_command(authorization)
+    if len(body.new_password) < 6:
+        raise HTTPException(400, "Password must be at least 6 characters.")
+    con = db()
+    department_account(con, user_id)
+    con.execute("UPDATE users SET password_hash=? WHERE id=?", (hash_password(body.new_password), user_id))
+    con.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+    con.commit()
+    con.close()
+    return {"ok": True}
+
+
+@app.post("/api/departments/{user_id}/name")
+def rename_department(user_id: int, body: NewName, authorization: str = Header(None)):
+    require_command(authorization)
+    name = body.full_name.strip()
+    if not 2 <= len(name) <= 40:
+        raise HTTPException(400, "Name must be 2 to 40 characters.")
+    con = db()
+    department_account(con, user_id)
+    con.execute("UPDATE users SET full_name=? WHERE id=?", (name, user_id))
+    con.commit()
+    con.close()
+    return {"ok": True}
+
+
+@app.post("/api/departments/{user_id}/logout")
+def force_logout(user_id: int, authorization: str = Header(None)):
+    require_command(authorization)
+    con = db()
+    department_account(con, user_id)
+    con.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
     con.commit()
     con.close()
     return {"ok": True}
