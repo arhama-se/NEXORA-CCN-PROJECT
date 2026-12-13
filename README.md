@@ -119,7 +119,7 @@ The database is upgraded automatically when the backend starts, so existing data
 - Later: map view of incidents, SMS / Telegram alerts to teams, mobile app, router redundancy
 
 ## Team
-- **Arhama Tariq:** network design (VLANs, routing, firewall, QoS, GNS3)
-- **Aiman Farooq:** software (MQTT broker, Python backend, database, website and dashboards)
+- **Arhama Tariq Awan:** network design (VLANs, routing, firewall, QoS, GNS3)
+- **Aiman Farooq:** SERVER: software (MQTT broker, Python backend, database, website and dashboards)
 
 > Student project for the CCN lab, Bahria University Islamabad. A simulation, not connected to real emergency services.
